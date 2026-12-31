@@ -35632,19 +35632,9 @@ function _isTouchPrimary() {
 function _isMobileUA() {
   try { return /Android|iPhone|iPad|iPod|Mobile|MicroMessenger|QQ\/|Doubao|Weibo|AlipayClient/i.test(navigator.userAgent || ''); } catch (e) { return false; }
 }
-function _wantRotate() {
-  try {
-    if (/[?&]rot=1/.test(location.search)) return true;
-    if (/[?&]norot=1/.test(location.search)) return false;
-  } catch (e) {}
-  if (_isTouchPrimary()) return true;
-  /* v387：微信 / 豆包这类内置浏览器常常不上报触摸能力，但屏幕就是竖的手机屏 —— 这一种也照横屏转 */
-  try {
-    const w = innerWidth || 0, h = innerHeight || 0;
-    if (_isMobileUA() && h > w && Math.min(w, h) <= 620) return true;
-  } catch (e) {}
-  return false;
-}
+/* v388：只有横版。竖着拿一律整页转 90°，竖版（desk 正向）排版彻底停用。
+   以前 ?norot=1 能切回竖版，现在这个口子也封掉了，只剩 ?rot=1 用来兜底刷缓存。 */
+function _wantRotate() { return true; }
 function oriApply() {
   const vp = oriViewport();
   let land = true;   /* 横屏锁定：任何页面都不再切换竖屏 */
@@ -35654,7 +35644,7 @@ function oriApply() {
   const onResult = rEl && !rEl.classList.contains('hide');
   const onGame = !onTitle && !onResult && (typeof G !== 'undefined' && !!G);
   document.body.classList.toggle('land', land);
-  document.body.classList.toggle('desk', !_wantRotate());
+  document.body.classList.toggle('desk', false);   /* v388：竖版停用，永远不用 desk 排版 */
   /* 真·横屏：竖握时整页旋转，转过来看才是正确的横屏视觉（仅限触摸设备） */
   document.body.classList.toggle('rot', land && vp.h > vp.w && _wantRotate());
   oriSize();
@@ -48316,7 +48306,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b387</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b388</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
