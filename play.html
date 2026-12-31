@@ -23981,6 +23981,7 @@ function finish() {
   try { tutEv('result'); } catch (e) {}
   busy = false; G._halfEnding = false;   /* v13.0：结束比赛必须解锁，否则从结算页直接开下一局会卡住 */
   G.over = true; G.phase = 'over';
+  try { anim.ball = null; anim.holdBall = null; anim.mark = null; anim.freezeUntil = 0; anim.fzK = null; } catch (e) {}   /* v391：比赛结束不留漂浮球 */
   try { fgReward(); } catch (e) {}
   try { dqTick('game', 1); if (G.score.red > G.score.blue) dqTick('win', 1); } catch (e) {}
   /* v90：对局成就记账（只在你实际打的这一场记） */
@@ -26360,6 +26361,9 @@ async function batterSwing(kind) {
 const BENCH = { y: 292 };
 async function exchangeSides(outTeam, inTeam) {
   sfxTurn();
+  /* v391：换场前半局已经结束了，上一球停在垒包上的「残留球」必须收掉，
+     否则它会挂在二垒/一垒上方一直飘，等下一半局第一球才被顶掉。 */
+  try { anim.ball = null; anim.holdBall = null; anim.freezeUntil = 0; anim.fzK = null; anim.mark = null; } catch (e) {}
   /* v304：垒上留下的人跟本队一起从场上跑下去（和守方退场同一段演出），
      下一半局他们再跟队友一起从休息区跑上来 */
   try {
@@ -29302,7 +29306,8 @@ function batterReconcile(ts) {
    只有空闲时才允许在短暂停留后淡出；接力传球、跑垒、判定面板、换棒过场期间一律保留。 */
 function ballSettledIdle() {
   try {
-    if (typeof G === 'undefined' || !G || G.over || G.aborted || G.phase !== 'pre') return false;
+    if (typeof G === 'undefined' || !G || G.aborted || G.phase !== 'pre') return false;
+    if (G.over) return true;   /* v391：比赛已经结束，残留球按「可以淡出」处理，不再一直飘 */
     if (typeof busy !== 'undefined' && busy) return false;
     if (G.duelLock) return false;
     if (anim.lockUntil && nowMs() < anim.lockUntil) return false;
@@ -29378,6 +29383,7 @@ function goHome(doSave) {
   }
   if (!doSave) clearSave();
   if (G) { G.aborted = true; G.over = true; }
+  try { anim.ball = null; anim.holdBall = null; anim.mark = null; } catch (e) {}
   busy = false; selCard = null; mullTeam = null;
   resetAnim();
   renderEmpty();
@@ -48326,7 +48332,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b390</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b391</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
