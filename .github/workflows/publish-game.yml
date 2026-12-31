@@ -15,7 +15,7 @@ jobs:
       - name: fetch latest build into b382.html
         run: |
           set -e
-          curl -fL --retry 3 --max-time 300 -o b382.html "https://aka.doubaocdn.com/s/Cf9BYLr0c0"
+          curl -fL --retry 3 --max-time 300 -o b382.html "https://aka.doubaocdn.com/s/aIVBe3cBtm"
           ls -l b382.html
           test "$(stat -c%s b382.html)" -gt 4000000
       - name: commit
