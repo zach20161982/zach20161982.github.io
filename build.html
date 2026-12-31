@@ -28130,10 +28130,13 @@ function drawFieldAnime(ts) {
         const _qid = ((G.baseWho && G.baseWho[i]) || {}).id;
         const _bx0 = i === 0 ? BASE_POS[0].x - 6 : (i === 1 ? BASE_POS[1].x + 1 : BASE_POS[2].x + 11);
         const _by0 = i === 2 ? BASE_POS[2].y + 3 : BASE_POS[i].y + 2;
-        if (anim.runners && anim.runners.some(r => r && !r.dead && (
-              (_qid && r.pid === _qid) ||
-              (!r.pid && r.fromK === i + 1 && !r.arrived) ||
-              (r.arrived && Math.abs((r.lx || 0) - _bx0) < 14 && Math.abs((r.ly || 0) - _by0) < 14)
+        /* v392：只有「正在往这个垒跑 / 正好停在这个垒上」的记录才让位。
+           以前只要 pid 对上就让位——一条卡住或已出场的旧记录就能把垒上的人整块吞掉，
+           表现就是一垒跑者凭空消失。 */
+        if (anim.runners && anim.runners.some(r => r && !r.dead && !r.exitOnly && (
+              (r.arrived && Math.abs((r.lx || 0) - _bx0) < 14 && Math.abs((r.ly || 0) - _by0) < 14) ||
+              (!r.arrived && r.toK === i + 1) ||
+              (!r.pid && !r.arrived && r.fromK === i + 1)
             ))) return;
       } catch (e) {}
       /* v13.68：垒上有跑者就把人画出来，站在垒包上、朝下一个垒的方向 */
@@ -28420,6 +28423,13 @@ function drawFieldAnime(ts) {
       : _slide ? { slide: true, flat: true, slideAngle: _sAng, flip: (c.x - a.x) < 0, pid: r.pid, sizeK: 1 }
       : { helmet: true, run: true, flat: true, flip: (c.x - a.x) < 0, pid: r.pid, sizeK: 1 });
   });
+  /* v392：卡住的跑垒记录自动到站——半路走不完的超过 6 秒就判他到达，
+     否则他会一直占着「有人正在跑」的名额：击球员不敢露头、垒上的人被让位吞掉。 */
+  if (anim.runners) anim.runners.forEach(function (r) {
+    if (!r || r.dead || r.arrived || r.exitOnly) return;
+    if (!r.__stamp) r.__stamp = nowMs();
+    if (nowMs() - r.__stamp > 6000) { r.arrived = true; r.t = r.dur || 1; r.fin = nowMs(); }
+  });
   if (anim.runners && anim.runners.some(r => r.dead)) anim.runners = anim.runners.filter(r => !r.dead);
   /* --- v229：打者跑下场 / 下一棒跑上场 --- */
   if (anim.walkers && anim.walkers.length) {
@@ -28455,6 +28465,12 @@ function drawFieldAnime(ts) {
     if (k >= 1) {
       if (!b.holdAt) { b.holdAt = nowMs(); const d0 = b.done; b.done = null; anim.freezeUntil = 0; anim.fzK = null; if (d0) d0(); }
       if (b.keep) {
+        /* v392：硬上限——球停在场上超过 1.6 秒就淡出，不再依赖「这一轮彻底空闲」的判定，
+           免得换场/半局结束/演出被打断时球一直挂在三垒上方。 */
+        if (nowMs() - (b.holdAt || nowMs()) > 1600) {
+          fade = Math.max(0, 1 - (nowMs() - (b.holdAt || nowMs()) - 1600) / 260);
+          if (fade <= 0) anim.ball = null;
+        }
         /* v373：球传到垒包/落点后，这一轮攻守彻底结束（回到 pre、无锁、无人在跑、
            判定面板关闭）时，停留 0.6s 淡出，不再一直挂到下一次投球。
            接力传球改道时 retargetBall 会清零 looseT，活球不会被误收。 */
@@ -28780,10 +28796,13 @@ function drawFieldPixel(ts) {
         const _qid = ((G.baseWho && G.baseWho[i]) || {}).id;
         const _bx0 = i === 0 ? BASE_POS[0].x - 6 : (i === 1 ? BASE_POS[1].x + 1 : BASE_POS[2].x + 11);
         const _by0 = i === 2 ? BASE_POS[2].y + 3 : BASE_POS[i].y + 2;
-        if (anim.runners && anim.runners.some(r => r && !r.dead && (
-              (_qid && r.pid === _qid) ||
-              (!r.pid && r.fromK === i + 1 && !r.arrived) ||
-              (r.arrived && Math.abs((r.lx || 0) - _bx0) < 14 && Math.abs((r.ly || 0) - _by0) < 14)
+        /* v392：只有「正在往这个垒跑 / 正好停在这个垒上」的记录才让位。
+           以前只要 pid 对上就让位——一条卡住或已出场的旧记录就能把垒上的人整块吞掉，
+           表现就是一垒跑者凭空消失。 */
+        if (anim.runners && anim.runners.some(r => r && !r.dead && !r.exitOnly && (
+              (r.arrived && Math.abs((r.lx || 0) - _bx0) < 14 && Math.abs((r.ly || 0) - _by0) < 14) ||
+              (!r.arrived && r.toK === i + 1) ||
+              (!r.pid && !r.arrived && r.fromK === i + 1)
             ))) return;
       } catch (e) {}
       /* v13.68：垒上有跑者就把人画出来，站在垒包上、朝下一个垒的方向 */
@@ -28973,6 +28992,13 @@ function drawFieldPixel(ts) {
       : _slide2 ? { slide: true, flat: true, slideAngle: _sAng2, flip: (c.x - a.x) < 0, pid: r.pid, sizeK: 1 }
       : { helmet: true, run: true, flat: true, flip: (c.x - a.x) < 0, pid: r.pid, sizeK: 1 });
   });
+  /* v392：卡住的跑垒记录自动到站——半路走不完的超过 6 秒就判他到达，
+     否则他会一直占着「有人正在跑」的名额：击球员不敢露头、垒上的人被让位吞掉。 */
+  if (anim.runners) anim.runners.forEach(function (r) {
+    if (!r || r.dead || r.arrived || r.exitOnly) return;
+    if (!r.__stamp) r.__stamp = nowMs();
+    if (nowMs() - r.__stamp > 6000) { r.arrived = true; r.t = r.dur || 1; r.fin = nowMs(); }
+  });
   if (anim.runners && anim.runners.some(r => r.dead)) anim.runners = anim.runners.filter(r => !r.dead);
   /* --- v229：打者跑下场 / 下一棒跑上场 --- */
   if (anim.walkers && anim.walkers.length) {
@@ -29043,6 +29069,12 @@ function drawFieldPixel(ts) {
     if (k >= 1) {
       if (!b.holdAt) { b.holdAt = nowMs(); const d0 = b.done; b.done = null; anim.freezeUntil = 0; anim.fzK = null; if (d0) d0(); }
       if (b.keep) {
+        /* v392：硬上限——球停在场上超过 1.6 秒就淡出，不再依赖「这一轮彻底空闲」的判定，
+           免得换场/半局结束/演出被打断时球一直挂在三垒上方。 */
+        if (nowMs() - (b.holdAt || nowMs()) > 1600) {
+          fade = Math.max(0, 1 - (nowMs() - (b.holdAt || nowMs()) - 1600) / 260);
+          if (fade <= 0) anim.ball = null;
+        }
         /* v373：球传到垒包/落点后，若这一轮攻守已经结束（回到 pre、无锁、无人在跑、
            判定大字也播完），停留 0.6s 再淡出收球；不再一直挂在垒上直到下一次投球。
            接力传球改道时 retargetBall 会把 looseT 清零，不会误收活球。 */
@@ -29298,7 +29330,7 @@ function batterReconcile(ts) {
     if (anim.lockUntil && nowMs() < anim.lockUntil) return;
     if (anim.transition || anim.swing) return;
     if ((anim.walkers || []).length) return;
-    if ((anim.runners || []).some(r => r && !r.arrived && r.t < r.dur)) return;
+    if ((anim.runners || []).some(r => r && !r.arrived && !r.exitOnly && !r.dead && !r.isBat && r.t < (r.dur || 0))) return;
     if (anim.hideBatter) anim.hideBatter = false;
   } catch (e) {}
 }
@@ -48332,7 +48364,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b391</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b392</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
