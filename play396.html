@@ -26488,6 +26488,27 @@ function pidForMove(m) {
   const w = (typeof G !== 'undefined' && G && G.preWho) ? G.preWho[m.from - 1] : null;
   return (w && w.id) ? w.id : null;
 }
+/* v400：同一个球员同一时刻只许有一条跑垒记录——"分身"就是两条记录撞了同一个 pid
+   （一条在跑、另一条停在垒包上）。这里按「谁走得远」留一条，其余立刻出局。 */
+function dedupeRunnerRecs() {
+  try {
+    const arr = anim && anim.runners;
+    if (!arr || arr.length < 2) return;
+    const best = {};
+    for (let i = 0; i < arr.length; i++) {
+      const r = arr[i];
+      if (!r || !r.pid || r.isBat || r.dead) continue;
+      const cur = best[r.pid];
+      const ra = (r.fromK || 0) + (r.toK || 0);
+      const oa = cur ? ((cur.fromK || 0) + (cur.toK || 0)) : -1;
+      if (!cur || ra >= oa) best[r.pid] = r;
+    }
+    anim.runners = arr.filter(function (r) {
+      if (!r || !r.pid || r.isBat) return true;
+      return !best[r.pid] || best[r.pid] === r || r.dead;
+    });
+  } catch (e) {}
+}
 function queueRun(fromK, toK, scale, noSlide, who, spd, stopK) {
   const pts = [];
   for (let k = fromK; k <= toK; k++) pts.push(ptOf(k));
@@ -26872,6 +26893,7 @@ function sanitizeBases() {
 function syncRunners() {
   try {
     sanitizeBases();
+    try { dedupeRunnerRecs(); } catch (e) {}
     if (!G || !G.baseWho) return;
     const at = {};
     for (let i = 0; i < 3; i++) if (G.bases[i] && G.baseWho[i] && G.baseWho[i].id) at[G.baseWho[i].id] = i + 1;
@@ -28215,17 +28237,22 @@ function drawFieldAnime(ts) {
       /* v129：同一个人还在跑垒/收尾动画里时，垒包标记先让位，等他收尾结束再接管——
          否则会出现「在这头消失、在那头冒出来」，看着像换了个人 */
       try {
-        const _qid = ((G.baseWho && G.baseWho[i]) || {}).id;
+        const _qw = (G.baseWho && G.baseWho[i]) || null;   /* v400：垒上登记既可能是球员对象，也可能直接是 id */
+        const _qid = _qw ? (_qw.id || (typeof _qw === 'string' ? _qw : null)) : null;
         const _bx0 = i === 0 ? BASE_POS[0].x - 6 : (i === 1 ? BASE_POS[1].x + 1 : BASE_POS[2].x + 11);
         const _by0 = i === 2 ? BASE_POS[2].y + 3 : BASE_POS[i].y + 2;
         /* v392：只有「正在往这个垒跑 / 正好停在这个垒上」的记录才让位。
            以前只要 pid 对上就让位——一条卡住或已出场的旧记录就能把垒上的人整块吞掉，
            表现就是一垒跑者凭空消失。 */
+        /* v400：还有反向的毛病——他在跑，垒包标记又画一个站着不动的人（分身）。
+           规则改成：这个人自己只要还有一条活着的记录（在跑 / 刚站定），这一格就交给记录去画；
+           没名字的记录才按位置让位，而且只让同名或没有 pid 的那条。 */
+        if (_qid && anim.runners && anim.runners.some(r => r && !r.dead && !r.exitOnly && r.pid && r.pid === _qid)) return;
         if (anim.runners && anim.runners.some(r => r && !r.dead && !r.exitOnly && (
               (r.arrived && Math.abs((r.lx || 0) - _bx0) < 14 && Math.abs((r.ly || 0) - _by0) < 14) ||
               (!r.arrived && r.toK === i + 1) ||
               (!r.pid && !r.arrived && r.fromK === i + 1)
-            ))) return;
+            ) && (!r.pid || !_qid || r.pid === _qid))) return;
       } catch (e) {}
       /* v13.68：垒上有跑者就把人画出来，站在垒包上、朝下一个垒的方向 */
       const bp = BASE_POS[i];
@@ -28460,6 +28487,7 @@ function drawFieldAnime(ts) {
   }
 
   /* --- 跑垒 --- */
+  try { dedupeRunnerRecs(); } catch (e) {}
   anim.runners.forEach(r => {
     r.t += DT * (r.slowK || 1) * ((r.slowTail && !r.tailOpen && r.t >= r.dur * 0.86) ? 0.34 : 1);   /* v243：外野球时跑者最后几步要等球回来——出局永远是球先到 */
     /* v243：外野球时跑者到 86% 就站住等球回来（真停住，不是原地滑步），判安全才放行去踩垒 */
@@ -28881,17 +28909,22 @@ function drawFieldPixel(ts) {
       /* v129：同一个人还在跑垒/收尾动画里时，垒包标记先让位，等他收尾结束再接管——
          否则会出现「在这头消失、在那头冒出来」，看着像换了个人 */
       try {
-        const _qid = ((G.baseWho && G.baseWho[i]) || {}).id;
+        const _qw = (G.baseWho && G.baseWho[i]) || null;   /* v400：垒上登记既可能是球员对象，也可能直接是 id */
+        const _qid = _qw ? (_qw.id || (typeof _qw === 'string' ? _qw : null)) : null;
         const _bx0 = i === 0 ? BASE_POS[0].x - 6 : (i === 1 ? BASE_POS[1].x + 1 : BASE_POS[2].x + 11);
         const _by0 = i === 2 ? BASE_POS[2].y + 3 : BASE_POS[i].y + 2;
         /* v392：只有「正在往这个垒跑 / 正好停在这个垒上」的记录才让位。
            以前只要 pid 对上就让位——一条卡住或已出场的旧记录就能把垒上的人整块吞掉，
            表现就是一垒跑者凭空消失。 */
+        /* v400：还有反向的毛病——他在跑，垒包标记又画一个站着不动的人（分身）。
+           规则改成：这个人自己只要还有一条活着的记录（在跑 / 刚站定），这一格就交给记录去画；
+           没名字的记录才按位置让位，而且只让同名或没有 pid 的那条。 */
+        if (_qid && anim.runners && anim.runners.some(r => r && !r.dead && !r.exitOnly && r.pid && r.pid === _qid)) return;
         if (anim.runners && anim.runners.some(r => r && !r.dead && !r.exitOnly && (
               (r.arrived && Math.abs((r.lx || 0) - _bx0) < 14 && Math.abs((r.ly || 0) - _by0) < 14) ||
               (!r.arrived && r.toK === i + 1) ||
               (!r.pid && !r.arrived && r.fromK === i + 1)
-            ))) return;
+            ) && (!r.pid || !_qid || r.pid === _qid))) return;
       } catch (e) {}
       /* v13.68：垒上有跑者就把人画出来，站在垒包上、朝下一个垒的方向 */
       const bp = BASE_POS[i];
@@ -29036,6 +29069,7 @@ function drawFieldPixel(ts) {
   }
 
   /* 跑垒动画 */
+  try { dedupeRunnerRecs(); } catch (e) {}
   anim.runners.forEach(r => {
     r.t += DT * (r.slowK || 1) * ((r.slowTail && !r.tailOpen && r.t >= r.dur * 0.86) ? 0.34 : 1);   /* v243：外野球时跑者最后几步要等球回来——出局永远是球先到 */
     /* v243：外野球时跑者到 86% 就站住等球回来（真停住，不是原地滑步），判安全才放行去踩垒 */
@@ -48630,7 +48664,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:317;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b399</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:317;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b400</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
