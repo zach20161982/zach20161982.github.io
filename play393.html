@@ -47722,13 +47722,22 @@ function advRewLabel(rw){
      半局键 = 局数×2 + 上下半，换半局自动清零。 */
   function huHalfKey(g) { return (g.inning || 1) * 2 + (g.top ? 0 : 1); }
   function huState(g) {
-    if (!g._hu || g._huKey !== huHalfKey(g)) { g._huKey = huHalfKey(g); g._hu = { st: 0, pk: 0 }; }
+    /* v401：每半局重置四样东西——偷垒用过、牵制用过、抽没抽过（按攻/守）、每种牌用过没有 */
+    if (!g._hu || g._huKey !== huHalfKey(g)) { g._huKey = huHalfKey(g); g._hu = { st: 0, pk: 0, used: {}, drawn: {} }; }
     return g._hu;
   }
   function huSt(g) { return !!(huState(g).st); }
   function huPk(g) { return !!(huState(g).pk); }
-  function markSt(g) { try { huState(g).st = 1; } catch (e) {} }
-  function markPk(g) { try { huState(g).pk = 1; } catch (e) {} }
+  function markSt(g) { try { huState(g).st = 1; huState(g).used.st = 1; } catch (e) {} }
+  function markPk(g) { try { huState(g).pk = 1; huState(g).used.pk = 1; } catch (e) {} }
+  /* v401：同一种卡每半局只能用一次 */
+  function huUsed(g, c) { if (!c) return false; const u = huState(g).used; return !!(u && u[c]); }
+  function markUsed(g, c) { try { if (c) huState(g).used[c] = 1; } catch (e) {} }
+  /* v401：每半局只能抽一次（按攻/守各记一次） */
+  /* 按「队 + 攻/守」各记一次：同一半局里攻方一队抽一手、守方一队抽一手 */
+  function huDKey(team, role) { return String(team) + '|' + String(role); }
+  function huDrawn(g, role, team) { const d = huState(g).drawn; return !!(d && d[huDKey(team, role)]); }
+  function markDrawn(g, role, team) { try { huState(g).drawn[huDKey(team, role)] = 1; } catch (e) {} }
 
   function ensure() {
     const g = g0();
@@ -47771,30 +47780,34 @@ function advRewLabel(rw){
       let pi = 0;
       if (role === 'atk') { try { pi = (t === g.off) ? (g.batIdx[g.off] | 0) : 0; } catch (e) { pi = 0; } }
       try { r.luk = lukCalc(playerAt(t, pi)); } catch (e) { r.luk = Math.round(LUK_BASE); }
-      r.hand = [];
       r.idleUsed = 0;                                /* v358：每一抽只能用一张呆 */
-      /* v398：换打者时人类这一侧先把牌收回去，等他自己点「抽牌」；人机照旧自动发 */
-      r.drew = 0;                                    /* v398：这一棒抽过没有（重抽才收费） */
-      if (g.human && g.human[t]) { r.needDraw = 1; }
-      else { r.needDraw = 0; for (let k = 0; k < HAND; k++) r.hand.push(draw1(r, role)); }
+      r.drew = 0;
+      /* v401：每半局只抽一次 —— 已经抽过的那一手牌跨打席沿用，没抽过的等他点抽牌 */
+      const _drawn = huDrawn(g, role, t);
+      if (g.human && g.human[t]) {
+        r.needDraw = _drawn ? 0 : 1;
+        if (!_drawn) r.hand = [];
+      } else {
+        r.needDraw = 0;
+        if (!_drawn) {
+          r.hand = [];
+          for (let k = 0; k < HAND; k++) r.hand.push(draw1(r, role));
+          markDrawn(g, role, t);
+        }
+      }
     }));
     return true;
   }
   /* ---------- v398：手动抽牌（牌从牌库飞到卡位） ---------- */
-  /* v398：每一棒第一次抽免费，同一棒再抽（重抽）花 1 点策略值 */
-  function drawCost(r) { return r.drew ? 1 : 0; }
+  /* v401：每半局只能抽一次，所以没有"重抽"，也不收费 */
+  function drawCost(r) { return 0; }
   function drawHandNow(team, role) {
     const g = ensure(); if (!g) return;
     if (busy || g.phase !== 'pre') { try { toast('这一球已经在打了'); } catch (e) {} return; }
     const r = g.rb[team][role];
-    const cost = drawCost(r);
-    if (cost > 0) {
-      const sp = (g.sp && typeof g.sp[team] === 'number') ? g.sp[team] : null;
-      if (sp != null && sp < cost) { try { toast('策略值不够：重抽要 1 点，现在只有 ' + sp + ' 点'); beep(220, .12, 'square'); } catch (e) {} return; }
-      if (sp != null) g.sp[team] = sp - cost;
-      r.pity = (r.pity || 0) + 1;
-      try { lpush('🎴 ' + (TN[team] || team) + ' 重抽卡库（-1 策略）', 'dim'); } catch (e) {}
-    }
+    /* v401：每半局只能抽一次 —— 抽过就不许再抽，等下一半局 */
+    if (huDrawn(g, role, team)) { try { toast('本半局已经抽过牌了，下一半局再抽'); beep(220, .12, 'square'); } catch (e) {} return; }
+    markDrawn(g, role, team);
     r.hand = []; r.needDraw = 0; r.drew = 1;
     for (let k = 0; k < HAND; k++) r.hand.push(draw1(r, role));
     sig = '';
@@ -48059,6 +48072,7 @@ function advRewLabel(rw){
     text-shadow:0 1px 2px rgba(0,0,0,.85)}
   #plBox .plDeck.wait{animation:plDeckPulse 1.5s ease-in-out infinite}
   #plBox .plDeck:active{transform:scale(.95)}
+  #plBox .plDeck.used{filter:grayscale(.75) brightness(.62);cursor:default}
   @keyframes plDeckPulse{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 0 0 rgba(255,205,95,0),0 3px 9px rgba(0,0,0,.5)}
     50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 0 14px rgba(255,205,95,.85),0 3px 9px rgba(0,0,0,.5)}}
   #plBox .plH{position:relative;display:flex;gap:5px}
@@ -48147,7 +48161,10 @@ function advRewLabel(rw){
   function play(g, team, role, idx) {
     const r = g.rb[team][role], c = r.hand[idx];
     if (!c) return null;
+    /* v401：同一种卡每半局只许用一次（人机同规则） */
+    if (huUsed(g, c)) { try { toast((LABEL[c] || c) + ' 本半局已经用过了'); } catch (e) {} return null; }
     r.hand.splice(idx, 1);
+    markUsed(g, c);
     return c;
   }
   async function killRunner(g, baseIdx, main, sub, log) {
@@ -48183,8 +48200,9 @@ function advRewLabel(rw){
     if (busy || g.phase !== 'pre') { try { toast('这一球已经在打了'); } catch (e) {} return; }
     const r = g.rb[team][role];
     if (r.hand[idx] !== 'idle') return;
-    if (r.idleUsed) { try { toast('这一抽的呆已经用掉了，等下次抽卡'); } catch (e) {} return; }
-    play(g, team, role, idx);
+    if (r.idleUsed) { try { toast('这一棒的发呆已经用掉了'); } catch (e) {} return; }
+    if (huUsed(g, 'idle')) { try { toast('发呆 本半局已经用过了'); } catch (e) {} return; }
+    if (!play(g, team, role, idx)) return;
     r.idleUsed = 1;
     r.pity += 1;
     try { beep(360, .08, 'sine'); } catch (e) {}
@@ -48206,7 +48224,7 @@ function advRewLabel(rw){
     if (from == null || !g.bases[from] || (from < 2 && g.bases[from + 1])) { try { toast('前方垒上有人，偷不了'); } catch (e) {} return; }
     const run = who(g, from), def = other(team);
     const dh = g.rb[def].def.hand;
-    const hasCut = dh.indexOf('cut') >= 0;
+    const hasCut = dh.indexOf('cut') >= 0 && !huUsed(g, 'cut');
     let mode = 'none';
     if (hasCut) {
       if (g.human[def]) {
@@ -48216,7 +48234,7 @@ function advRewLabel(rw){
         mode = (Math.random() * 100 < (spd >= 82 ? 55 : (spd >= 68 ? 40 : 22))) ? 'cut' : 'none';
       }
     }
-    play(g, team, 'atk', idx);
+    if (!play(g, team, 'atk', idx)) return;
     markSt(g);
     g._plHideUntil = nowMs2() + 3200;
     busy = true; g.phase = 'busy'; try { render(); } catch (e) {}
@@ -48292,7 +48310,7 @@ function advRewLabel(rw){
     await sleep(100);
     const ah = g.rb[off].atk.hand, rtIdx = ah.indexOf('rt');
     let back = false;
-    if (rtIdx >= 0) {
+    if (rtIdx >= 0 && !huUsed(g, 'rt')) {
       if (g.human[off]) {
         const k = await askPick('对方牵制来了！', (run ? run.name : '跑者') + ' · 手里有回垒牌 · 回垒成功就不出局', [{ k: 'rt', t: '回垒' }, { k: 'none', t: '不回垒' }]);
         back = (k === 'rt');
@@ -48365,7 +48383,7 @@ function advRewLabel(rw){
     let from = (typeof from0 === 'number') ? from0 : -1;
     if (from < 0) { for (let i = 0; i < 3; i++) { if (g.bases[i]) { from = i; break; } } }
     if (from < 0 || !g.bases[from]) { try { toast('垒上没人，牵不了'); } catch (e) {} return; }
-    play(g, team, 'def', idx);
+    if (!play(g, team, 'def', idx)) return;
     markPk(g);
     g._plHideUntil = nowMs2() + 3200;
     const pct = cl(46 + 1.7 * (dvDef(team, 0) - dvRun(g.off, runIdx(g, from))), 10, 74);
@@ -48405,7 +48423,7 @@ function advRewLabel(rw){
         if (!g.bases[i]) continue;
         if (i < 2 && g.bases[i + 1]) continue;          /* 前面那个垒有人就偷不了 */
         const items = [];
-        const st2 = ix('st'); if (st2 >= 0 && !huSt(g)) items.push({ k: 'st', t: '偷', i: st2, f: i });
+        const st2 = ix('st'); if (st2 >= 0 && !huSt(g) && !huUsed(g, 'st')) items.push({ k: 'st', t: '偷', i: st2, f: i });
         /* v359：跑垒员头顶只挂「偷」；「回」是反制牌、只在对方牵制你时才弹出来，不挂头顶 */
         if (items.length) out.push({ p: BASE_POS[i], items: items, up: 16 });
       }
@@ -48420,16 +48438,17 @@ function advRewLabel(rw){
         }
       }
       const id = ix('idle');
-      if (id >= 0 && !r.idleUsed) out.push({ p: MOUND, items: [{ k: 'idle', t: '呆', i: id }], up: 18, dx: 38 });
+      if (id >= 0 && !r.idleUsed && !huUsed(g, 'idle')) out.push({ p: MOUND, items: [{ k: 'idle', t: '呆', i: id }], up: 18, dx: 38 });
     }
     return out;
   }
-  /* v362：只要换击球员（换人/换棒/换局），双方的库都作废重抽——不靠 key 推断，直接清空 */
+  /* v401：换击球员不再洗牌（每半局只抽一次），这里只把「呆」的每棒计数清零、并让 refresh 重算一次 */
   function plForgetHands(g) {
     if (!g || !g.rb) return;
     ['red', 'blue'].forEach(t => ['atk', 'def'].forEach(r => {
       const x = g.rb[t] && g.rb[t][r];
-      if (x) { x.hand = []; x.idleUsed = 0; }
+      /* v401：每半局只抽一次，换打者不许把手里的牌洗掉，只把"呆"的每棒计数清零 */
+      if (x) x.idleUsed = 0;
     }));
     g.rbKey = '';
   }
@@ -48471,33 +48490,40 @@ function advRewLabel(rw){
     box.classList.toggle('pk', !batting);
     document.getElementById('plT').textContent = batting ? '跑垒库' : '守备库';
     const waiting = !!r.needDraw;
+    const drawnYet = huDrawn(g, role, team);
     const deck = document.getElementById('plDeck');
-    if (deck) { deck.classList.toggle('wait', waiting); deck.title = waiting ? '抽牌（免费）' : '重抽（-1 策略）'; }
+    if (deck) {
+      deck.classList.toggle('wait', waiting);
+      deck.classList.toggle('used', !waiting && drawnYet);
+      deck.title = waiting ? '抽牌（本半局一次）' : (drawnYet ? '本半局已抽过' : '抽牌');
+    }
     let html = '';
     for (let i = 0; i < HAND; i++) {
       const c = r.hand[i];
       if (!c) {
         html += '<div class="plK back' + (waiting ? ' wait' : '') + '" data-i="' + i + '">' +
-          '<span class="plKn">未抽</span><div class="plKa"><span class="plKg q">?</span></div>' +
-          '<div class="plKd">' + (waiting ? '点牌库抽牌' : '空') + '</div></div>';
+          '<span class="plKn">' + (waiting ? '未抽' : '空位') + '</span><div class="plKa"><span class="plKg q">?</span></div>' +
+          '<div class="plKd">' + (waiting ? '点牌库抽牌' : '这格空着') + '</div></div>';
         continue;
       }
       let ok = true;
-      /* v400：本半局的偷/牵用掉以后，这格直接变空牌位（不出现，也不留灰色可点） */
-      if ((c === 'st' && huSt(g)) || (c === 'pk' && huPk(g))) {
-        html += '<div class="plK empty" data-i="' + i + '"><span class="plKn">已用</span><div class="plKa"><span class="plKg q">·</span></div><div class="plKd">本半局用掉</div></div>';
+      /* v401：同一种牌每半局只许用一次 —— 用掉的那种直接变「已用」牌位 */
+      if (huUsed(g, c)) {
+        html += '<div class="plK empty" data-i="' + i + '"><span class="plKn">已用</span><div class="plKa"><span class="plKg q">·</span></div><div class="plKd">本半局用过</div></div>';
         continue;
       }
       if (c === 'st') ok = batting && cands(g).length > 0;
       if (c === 'pk') ok = !batting && !!(g.bases[0] || g.bases[1] || g.bases[2]);
-      if (c === 'idle' && r.idleUsed) ok = false;
+      if (c === 'idle') ok = !r.idleUsed;
       html += runCardHtml(c, i, ok);
     }
     document.getElementById('plH').innerHTML = html;
     document.getElementById('plF').textContent = (role === 'atk' ? '库30·偷8回8呆14' : '库30·牵8抓8呆14') + (r.pity ? ' ·+' + r.pity * 10 + '%' : '');
     const ge = document.getElementById('plG');
-    if (batting) { const c2 = cands(g); ge.textContent = !c2.length ? '垒上没人' : (huSt(g) ? '本半局偷垒已用' : '可偷' + (c2[0] === 2 ? '本垒' : LZ[c2[0] + 1])); }
-    else { const any = !!(g.bases[0] || g.bases[1] || g.bases[2]); ge.textContent = !any ? '垒上没人' : (huPk(g) ? '本半局牵制已用' : '垒上有人 · 可牵'); }
+    /* v401：把「每半局一次」直接写在库角上，玩家一眼看得见 */
+    const _tag = drawnYet ? ' · 本半局已抽' : '';
+    if (batting) { const c2 = cands(g); ge.textContent = (!c2.length ? '垒上没人' : (huSt(g) ? '本半局偷垒已用' : '可偷' + (c2[0] === 2 ? '本垒' : LZ[c2[0] + 1]))) + _tag; }
+    else { const any = !!(g.bases[0] || g.bases[1] || g.bases[2]); ge.textContent = (!any ? '垒上没人' : (huPk(g) ? '本半局牵制已用' : '垒上有人 · 可牵')) + _tag; }
     ge.classList.toggle('on', batting ? (cands(g).length > 0 && !huSt(g)) : (!!(g.bases[0] || g.bases[1] || g.bases[2]) && !huPk(g)));
   }
   function refresh() {
@@ -48524,7 +48550,8 @@ function advRewLabel(rw){
     } else {
       if (!_anyOnBase && !r.needDraw) { hideBox(); return; }
       const _onBase = _anyOnBase && !huPk(g);
-      const _has = r.hand.some(c => c === 'pk' ? _onBase : (c === 'idle' ? !r.idleUsed : !!c));
+      /* v401：守备侧「还没抽牌」也一定要把卡库挂出来，否则玩家没地方点抽牌 */
+      const _has = r.needDraw ? true : r.hand.some(c => c === 'pk' ? _onBase : (c === 'idle' ? (!r.idleUsed && !huUsed(g, 'idle')) : !!c));
       if (!_has) { hideBox(); return; }
     }
     /* 出过一次牌就收起来，3 秒后如果还能用再挂出来 */
@@ -48578,6 +48605,7 @@ function advRewLabel(rw){
     const batting = !!g.human[g.off];
     const team = batting ? g.off : g.def, role = batting ? 'atk' : 'def';
     const c = g.rb[team][role].hand[i];
+    if (c && huUsed(g, c)) { try { toast((LABEL[c] || c) + ' 本半局已经用过了'); } catch (e) {} return; }
     if (c === 'idle') idlePlay(team, role, i);
     else if (c === 'st') stealNow(team, i, null);
     else if (c === 'pk') pickNow(team, i, null);
@@ -48610,6 +48638,15 @@ function advRewLabel(rw){
     };
   } catch (e) {}
   try { window.__pdG = function () { return g0(); }; } catch (e) {}
+  /* v401 调试：半局限次状态只读快照（发布版无副作用） */
+  try { window.__pdHu = function () { const g = ensure(); if (!g) return null; const h = huState(g);
+    return { half: huHalfKey(g), inning: g.inning, top: !!g.top, off: g.off, st: h.st, pk: h.pk,
+      used: Object.keys(h.used || {}), drawn: Object.keys(h.drawn || {}),
+      atk: (g.rb[g.off] && g.rb[g.off].atk.hand.slice()) || [], def: (g.rb[g.def] && g.rb[g.def].def.hand.slice()) || [],
+      needDrawAtk: (g.rb[g.off] && g.rb[g.off].atk.needDraw) ? 1 : 0, needDrawDef: (g.rb[g.def] && g.rb[g.def].def.needDraw) ? 1 : 0,
+      busy: !!busy, phase: g.phase, cands: (function(){ try { return cands(g).slice(); } catch (e) { return null; } })() }; }; } catch (e) {}
+  try { window.__pdRefresh = function () { try { refresh(); return document.getElementById('plBox').className; } catch (e) { return 'ERR:' + e.message; } }; } catch (e) {}
+  try { window.__pdTry = function (team, role, idx) { const g = ensure(); if (!g) return null; return play(g, team, role, idx); }; } catch (e) {}
   try { window.__pdBall = function () { return (typeof anim !== 'undefined' && anim) ? anim.ball : null; }; } catch (e) {}
   try { window.__pdHand = function () { return (typeof anim !== 'undefined' && anim) ? (anim.holdBall || anim.recvBall || null) : null; }; } catch (e) {}
   try { window.__pdBat = function () { if (typeof anim==='undefined'||!anim) return null; const cb=(typeof curBatter==='function')?curBatter():null; return {hide:!!anim.hideBatter, trans:!!anim.transition, runners:(anim.runners||[]).map(r=>({isBat:!!r.isBat,pid:r.pid||null,dead:!!r.dead,arrived:!!r.arrived})), bid: cb?(cb.id||null):null, batIdx:G.batIdx?G.batIdx[G.off]:null, outs:G.outs, phase:G.phase, off:G.off, walkers:(anim.walkers||[]).length, baseWho:(G.baseWho||[]).map(w=>w?(w.id||null):null)}; }; } catch (e) {}
@@ -48664,7 +48701,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:317;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b400</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:317;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b401</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
