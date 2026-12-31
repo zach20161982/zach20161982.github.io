@@ -21839,8 +21839,43 @@ function duelStageOpen(bc, pc) {
   } catch (e) {}
   st.classList.add('on');
   fitActionTxt(st);                      /* v98：两侧卡面说明都压成一行 */
+  /* v397：电脑版对决卡按窗口大小直接写进去（内联样式，不受任何媒体查询/类名影响），手机(rot)不动 */
+  try { duelStageFitSize(st); } catch (e) {}
   st.onclick = () => { if (DS_SKIP) DS_SKIP(); };    // v16.g：点空白处跳过
   try { sfxSkill(); } catch (e) {}
+}
+
+/* v397：电脑版对决卡尺寸——按窗口算一个「主页大牌」级别的宽，直接写成内联样式 */
+function duelStageFitSize(st) {
+  try {
+    if (!st) return;
+    if (document.body.classList.contains('rot')) return;   /* 手机横屏保持原尺寸 */
+    const vw = window.innerWidth || 1280, vh = window.innerHeight || 720;
+    const w = Math.round(Math.max(260, Math.min(vw * 0.32, vh * 0.46, 450)));
+    const px = k => Math.round(w * k) + 'px';
+    const cards = st.querySelectorAll('.dsCardWrap .hsCard');
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i];
+      c.style.width = w + 'px';
+      c.style.height = 'auto';
+      c.style.aspectRatio = '0.71';
+      c.style.padding = px(0.028) + ' ' + px(0.028) + ' ' + px(0.022);
+      c.style.gap = px(0.020);
+      const set = (sel, fs, extra) => {
+        const e = c.querySelector(sel); if (!e) return;
+        e.style.fontSize = px(fs);
+        if (extra) extra(e);
+      };
+      set('.hsName', 0.056, e => { e.style.letterSpacing = '5px'; e.style.padding = px(0.014) + ' 0'; });
+      set('.hsTxt', 0.040, e => { e.style.lineHeight = '1.45'; e.style.display = 'flex'; e.style.alignItems = 'center'; e.style.justifyContent = 'center'; e.style.textAlign = 'center'; });
+      set('.hsType', 0.028, e => { e.style.letterSpacing = '2px'; e.style.paddingTop = px(0.010); });
+      const gm = c.querySelector('.hsGem');
+      if (gm) { gm.style.width = px(0.10); gm.style.height = px(0.10); gm.style.fontSize = px(0.045); gm.style.left = px(0.016); gm.style.top = px(0.016); }
+    }
+    const vs = st.querySelector('.dsVS'); if (vs) vs.style.fontSize = px(0.19);
+    const cap = st.querySelector('.dsCap'); if (cap) { cap.style.fontSize = px(0.048); cap.style.letterSpacing = '6px'; }
+    const cl = st.querySelector('.dsClash'); if (cl) { cl.style.fontSize = px(0.046); cl.style.letterSpacing = '3px'; cl.style.marginTop = px(0.014); }
+  } catch (e) {}
 }
 
 function duelResultFlash(txt, kind) {
@@ -48380,7 +48415,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b396</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b397</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====

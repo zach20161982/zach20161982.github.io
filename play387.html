@@ -3326,7 +3326,7 @@ body.rot #hrFw .fwbT{font-size:32px}
   .dsRow{display:flex;align-items:stretch;justify-content:center;gap:6px;width:100%;padding:0 6px}
   .dsCardWrap{position:relative;z-index:1;display:flex;animation:hsIn .34s cubic-bezier(.2,.9,.3,1.25) both}
   .dsCap{font-size:12px;letter-spacing:4px;color:#a8c2d2;margin-bottom:6px}
-  body.rot .dsRow{flex-direction:row;gap:6px;padding:0 6px}
+  body.rot .dsRow{flex-direction:row;gap:14px;padding:0 6px}
   body.rot .dsCardWrap .hsCard{width:clamp(140px,44vw,182px);height:auto;aspect-ratio:.71}
   body.rot .dsVS{font-size:24px}
   .dsCardWrap .hsCard{flex:0 0 auto;width:clamp(128px,39vw,208px);max-width:none;height:100%;aspect-ratio:auto;cursor:default;gap:6px;padding:8px 8px 7px}
@@ -3340,6 +3340,21 @@ body.rot #hrFw .fwbT{font-size:32px}
   .dsClash.lose{color:#ff8e8e;text-shadow:0 0 12px rgba(255,90,90,.75)}
   .dsClash.even{color:#9fb0c4}
   @keyframes hsIn{0%{opacity:0;transform:translateY(-30px) rotateY(80deg) scale(.82)}100%{opacity:1;transform:none}}
+  /* v394：外倾（跟主页那两张牌一样 ±6°），倾斜挂在 dsTilt 上，免得被 hsCard 的抖动动画覆盖 */
+  .dsTilt{display:flex;transition:transform .25s}
+  .dsCardWrap.l .dsTilt{transform:rotate(-6deg)}
+  .dsCardWrap.r .dsTilt{transform:rotate(6deg)}
+  /* v394：电脑版把对决卡放大到主页那种正常尺寸（按窗口高度走，不顶到边缘） */
+  body:not(.rot) #duelStage .dsCardWrap .hsCard{
+    width:min(32vw,46vh,450px);height:auto;aspect-ratio:.71;padding:12px 12px 10px;gap:9px}
+  body:not(.rot) #duelStage .dsCap{font-size:clamp(14px,2.1vh,22px);letter-spacing:6px;margin-bottom:2px}
+  body:not(.rot) #duelStage .dsCardWrap .hsGem{width:clamp(30px,4.6vh,46px);height:clamp(30px,4.6vh,46px);font-size:clamp(13px,2.1vh,20px);left:7px;top:7px}
+  body:not(.rot) #duelStage .dsCardWrap .hsName{font-size:clamp(17px,2.6vh,28px);letter-spacing:5px;padding:6px 0}
+  body:not(.rot) #duelStage .dsCardWrap .hsTxt{font-size:clamp(13px,1.85vh,19px);line-height:1.45;
+    display:flex;align-items:center;justify-content:center;text-align:center}
+  body:not(.rot) #duelStage .dsCardWrap .hsType{font-size:clamp(10px,1.4vh,15px);letter-spacing:2px}
+  body:not(.rot) #duelStage .dsClash{font-size:clamp(14px,2.1vh,22px);letter-spacing:3px;margin-top:6px}
+  body:not(.rot) #duelStage .dsVS{font-size:clamp(42px,9vh,84px);letter-spacing:0;margin:0 -6px}
   .dsVS{position:relative;z-index:2;font-size:28px;font-weight:900;letter-spacing:2px;color:#ffe9a8;opacity:0;transform:scale(.5);align-self:center;flex:0 0 auto;
     text-shadow:0 0 16px rgba(255,180,60,.9);animation:vsIn .32s .36s forwards}
   @keyframes vsIn{to{opacity:1;transform:scale(1)}}
@@ -6703,7 +6718,6 @@ body.rot #coachOv .cchFoot .btn{padding:2px 12px!important;font-size:9.5px!impor
       <button id="hvRecharge" class="hvPay">⚾ 补给 <b id="hvBalls">0</b></button>
       <button id="btnTut">🎓 新手引导 <b id="tutProg">0/13</b><span id="tutAch" class="hide">🏅</span></button>
       <button id="hvSave">💾 存档</button>
-      <button id="hvTopup" class="hvPay">⚾ 充值 <b id="hvTopupV">虚拟</b></button>
     </div>
   </div>
 
@@ -19780,7 +19794,7 @@ function newGame(mode, level) {
       ['red', 'blue'].forEach(k => {
         (TEAM[k] || []).forEach(p => { try { prefetchRunArt(p.id); } catch (e) {} });
       });
-    }, 300);
+    }, 0);
   } catch (e) {}
   // 次元大乱斗：可把蓝队换成 5 支动漫劲旅之一
   if (mode === 'ai' && AI_OPP) {
@@ -19788,10 +19802,10 @@ function newGame(mode, level) {
     if (at) {
       TEAM.blue = animeRoster(at); TN.blue = at.n;
       /* v73：开赛前把这一队 9 个人的打击姿立绘预取，避免第一次上场闪一下旧模型 */
-      try { setTimeout(() => { try { TEAM.blue.forEach(p => { try { batArtFor(p.id); } catch (e) {} }); } catch (e) {} }, 600); } catch (e) {}
+      try { setTimeout(() => { try { TEAM.blue.forEach(p => { try { batArtFor(p.id); } catch (e) {} }); } catch (e) {} }, 0); } catch (e) {}
       /* v127：跑垒四姿（跑/待跑/滑垒/扑垒）也一起预取——以前是等跑者「真要滑垒」的那一帧才去下载，
          图没到手的那几十上百毫秒只能画旧小人，滑垒又只有 0.2 秒，看着就永远像旧模型 */
-      try { setTimeout(() => { try { TEAM.blue.forEach(p => { try { prefetchRunArt(p.id); } catch (e) {} }); } catch (e) {} }, 700); } catch (e) {}
+      try { setTimeout(() => { try { TEAM.blue.forEach(p => { try { prefetchRunArt(p.id); } catch (e) {} }); } catch (e) {} }, 0); } catch (e) {}
     }
   }
   // 全国锦标赛：双方都是省队（9 人，位置固定，无替补）
@@ -21793,9 +21807,9 @@ function duelStageOpen(bc, pc) {
   const defName = (typeof TN !== 'undefined' && G) ? TN[G.def] : '防守';
   st.innerHTML = `<div class="dsCap">${offName} 进攻 · ${defName} 防守</div>
     <div class="dsRow">
-      <div class="dsCardWrap l"><div class="hsCard ${ma.s} shake">${actionCardInner(bc)}</div></div>
+      <div class="dsCardWrap l"><div class="dsTilt"><div class="hsCard ${ma.s} shake">${actionCardInner(bc)}</div></div></div>
       <div class="dsVS">VS</div>
-      <div class="dsCardWrap r"><div class="hsCard ${md.s} shake">${actionCardInner(pc)}</div></div>
+      <div class="dsCardWrap r"><div class="dsTilt"><div class="hsCard ${md.s} shake">${actionCardInner(pc)}</div></div></div>
     </div>
     <div class="dsRes" id="dsRes"></div>`;
   /* v18：把「百分比克制」直接摆在对决卡面上，玩家一眼能学到哪手对哪手 */
@@ -21825,8 +21839,43 @@ function duelStageOpen(bc, pc) {
   } catch (e) {}
   st.classList.add('on');
   fitActionTxt(st);                      /* v98：两侧卡面说明都压成一行 */
+  /* v397：电脑版对决卡按窗口大小直接写进去（内联样式，不受任何媒体查询/类名影响），手机(rot)不动 */
+  try { duelStageFitSize(st); } catch (e) {}
   st.onclick = () => { if (DS_SKIP) DS_SKIP(); };    // v16.g：点空白处跳过
   try { sfxSkill(); } catch (e) {}
+}
+
+/* v397：电脑版对决卡尺寸——按窗口算一个「主页大牌」级别的宽，直接写成内联样式 */
+function duelStageFitSize(st) {
+  try {
+    if (!st) return;
+    if (document.body.classList.contains('rot')) return;   /* 手机横屏保持原尺寸 */
+    const vw = window.innerWidth || 1280, vh = window.innerHeight || 720;
+    const w = Math.round(Math.max(260, Math.min(vw * 0.32, vh * 0.46, 450)));
+    const px = k => Math.round(w * k) + 'px';
+    const cards = st.querySelectorAll('.dsCardWrap .hsCard');
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i];
+      c.style.width = w + 'px';
+      c.style.height = 'auto';
+      c.style.aspectRatio = '0.71';
+      c.style.padding = px(0.028) + ' ' + px(0.028) + ' ' + px(0.022);
+      c.style.gap = px(0.020);
+      const set = (sel, fs, extra) => {
+        const e = c.querySelector(sel); if (!e) return;
+        e.style.fontSize = px(fs);
+        if (extra) extra(e);
+      };
+      set('.hsName', 0.056, e => { e.style.letterSpacing = '5px'; e.style.padding = px(0.014) + ' 0'; });
+      set('.hsTxt', 0.040, e => { e.style.lineHeight = '1.45'; e.style.display = 'flex'; e.style.alignItems = 'center'; e.style.justifyContent = 'center'; e.style.textAlign = 'center'; });
+      set('.hsType', 0.028, e => { e.style.letterSpacing = '2px'; e.style.paddingTop = px(0.010); });
+      const gm = c.querySelector('.hsGem');
+      if (gm) { gm.style.width = px(0.10); gm.style.height = px(0.10); gm.style.fontSize = px(0.045); gm.style.left = px(0.016); gm.style.top = px(0.016); }
+    }
+    const vs = st.querySelector('.dsVS'); if (vs) vs.style.fontSize = px(0.19);
+    const cap = st.querySelector('.dsCap'); if (cap) { cap.style.fontSize = px(0.048); cap.style.letterSpacing = '6px'; }
+    const cl = st.querySelector('.dsClash'); if (cl) { cl.style.fontSize = px(0.046); cl.style.letterSpacing = '3px'; cl.style.marginTop = px(0.014); }
+  } catch (e) {}
 }
 
 function duelResultFlash(txt, kind) {
@@ -23212,18 +23261,20 @@ async function flyOutCatch(zone, target) {
   try { _bat = (G && G._batRun) ? G._batRun : null; if (_bat && !_bat.arrived) { _bat.stopK = 0.5; _bat.noSlide = true; } } catch (e) {}
   try { await runnersReturn(); } catch (e) {}      /* 提前起跑的跑者退回原垒，接住不能推进 */
   await sleep(240);
-  /* v368：接住之后球要从手套传回垒位，一路上球都在（用户要求：接住→传回垒位，中间不许消失） */
+  /* v396：接住之后直接传回投手（用户要求：高飞球接完出局，球直接给投手就行） */
   try {
-    let _tb = BASE_POS[0], _td = 1e9;
-    for (let i = 0; i < BASE_POS.length; i++) {
-      const dd = Math.hypot(BASE_POS[i].x - glove.x, BASE_POS[i].y - glove.y);
-      if (dd < _td) { _td = dd; _tb = BASE_POS[i]; }
-    }
+    const _pit = FIELD_POS[0] || { x: 241, y: 168 };
+    const _td = Math.hypot(_pit.x - glove.x, _pit.y - glove.y);
     anim.throwAt = anim.throwAt || {}; anim.throwAt[idx] = nowMs();
-    const _th = ballFlight({ x: glove.x, y: glove.y, tx: _tb.x, ty: _tb.y - 8,
-      dur: Math.max(14, Math.round(_td * 0.55)), arc: 7, size: 4, keep: 1 });
     anim.holdBall = null;
+    const _th = ballFlight({ x: glove.x, y: glove.y, tx: _pit.x, ty: _pit.y - 12,
+      dur: Math.max(16, Math.round(_td * 0.55)), arc: 6, size: 4, keep: 1 });
     await _th;
+    /* 球落进投手手里：先贴在投手胸口停一下，再收掉，不留颗球挂在场上 */
+    anim.holdBall = { x: _pit.x, y: _pit.y - 14 };
+    try { anim.ball = null; } catch (e) {}
+    await sleep(160);
+    anim.holdBall = null;
   } catch (e) {}
   if (anim.stand) delete anim.stand[idx];
   chaseTo(idx, { x: FIELD_POS[idx].x, y: FIELD_POS[idx].y }, 420, cp);
@@ -23981,6 +24032,7 @@ function finish() {
   try { tutEv('result'); } catch (e) {}
   busy = false; G._halfEnding = false;   /* v13.0：结束比赛必须解锁，否则从结算页直接开下一局会卡住 */
   G.over = true; G.phase = 'over';
+  try { anim.ball = null; anim.holdBall = null; anim.mark = null; anim.freezeUntil = 0; anim.fzK = null; } catch (e) {}   /* v391：比赛结束不留漂浮球 */
   try { fgReward(); } catch (e) {}
   try { dqTick('game', 1); if (G.score.red > G.score.blue) dqTick('win', 1); } catch (e) {}
   /* v90：对局成就记账（只在你实际打的这一场记） */
@@ -26360,6 +26412,9 @@ async function batterSwing(kind) {
 const BENCH = { y: 292 };
 async function exchangeSides(outTeam, inTeam) {
   sfxTurn();
+  /* v391：换场前半局已经结束了，上一球停在垒包上的「残留球」必须收掉，
+     否则它会挂在二垒/一垒上方一直飘，等下一半局第一球才被顶掉。 */
+  try { anim.ball = null; anim.holdBall = null; anim.freezeUntil = 0; anim.fzK = null; anim.mark = null; } catch (e) {}
   /* v304：垒上留下的人跟本队一起从场上跑下去（和守方退场同一段演出），
      下一半局他们再跟队友一起从休息区跑上来 */
   try {
@@ -27398,6 +27453,14 @@ function drawGuyAnime(x, y, team, opt = {}) {
     const _rp = opt.dive ? 'dive' : (opt.slide ? 'slide' : (opt.onBase ? 'ready' : 'run'));
     /* v248：打者（本人击球立绘那位）跑垒/扑垒时整体缩 10%，别比野手大一圈 */
     if (drawRunArtSmart(x, y, team, opt, opt && opt.pid, _rp)) return;
+    /* v390：他的跑垒立绘还没下完 —— 绝不退回「通用小人按队伍染色」（人机那边就会蓝一下、
+       他自己的图一到又变回来，看着像换了个球员）。改成先贴他本人的站姿立绘，
+       等跑垒图解码好再换成跑垒姿，只是姿势变化，不会换人换衣服。 */
+    const _faPid = opt && opt.pid;
+    if (_faPid) {
+      const _fa = animeArtFor(_faPid) || batArtFor(_faPid);
+      if (_fa) { return drawGuyV2(x, y, team, opt || {}, _fa, _fa, 'fielder'); }
+    }
   }
   /* v24：动漫队守备球员用专属人物模型（原色贴图，不染色） */
   /* v267：站在捕手位的那个人（pidx===1）优先贴他自己的蹲捕立绘——背对镜头、面朝投手；
@@ -28118,10 +28181,13 @@ function drawFieldAnime(ts) {
         const _qid = ((G.baseWho && G.baseWho[i]) || {}).id;
         const _bx0 = i === 0 ? BASE_POS[0].x - 6 : (i === 1 ? BASE_POS[1].x + 1 : BASE_POS[2].x + 11);
         const _by0 = i === 2 ? BASE_POS[2].y + 3 : BASE_POS[i].y + 2;
-        if (anim.runners && anim.runners.some(r => r && !r.dead && (
-              (_qid && r.pid === _qid) ||
-              (!r.pid && r.fromK === i + 1 && !r.arrived) ||
-              (r.arrived && Math.abs((r.lx || 0) - _bx0) < 14 && Math.abs((r.ly || 0) - _by0) < 14)
+        /* v392：只有「正在往这个垒跑 / 正好停在这个垒上」的记录才让位。
+           以前只要 pid 对上就让位——一条卡住或已出场的旧记录就能把垒上的人整块吞掉，
+           表现就是一垒跑者凭空消失。 */
+        if (anim.runners && anim.runners.some(r => r && !r.dead && !r.exitOnly && (
+              (r.arrived && Math.abs((r.lx || 0) - _bx0) < 14 && Math.abs((r.ly || 0) - _by0) < 14) ||
+              (!r.arrived && r.toK === i + 1) ||
+              (!r.pid && !r.arrived && r.fromK === i + 1)
             ))) return;
       } catch (e) {}
       /* v13.68：垒上有跑者就把人画出来，站在垒包上、朝下一个垒的方向 */
@@ -28408,6 +28474,13 @@ function drawFieldAnime(ts) {
       : _slide ? { slide: true, flat: true, slideAngle: _sAng, flip: (c.x - a.x) < 0, pid: r.pid, sizeK: 1 }
       : { helmet: true, run: true, flat: true, flip: (c.x - a.x) < 0, pid: r.pid, sizeK: 1 });
   });
+  /* v392：卡住的跑垒记录自动到站——半路走不完的超过 6 秒就判他到达，
+     否则他会一直占着「有人正在跑」的名额：击球员不敢露头、垒上的人被让位吞掉。 */
+  if (anim.runners) anim.runners.forEach(function (r) {
+    if (!r || r.dead || r.arrived || r.exitOnly) return;
+    if (!r.__stamp) r.__stamp = nowMs();
+    if (nowMs() - r.__stamp > 6000) { r.arrived = true; r.t = r.dur || 1; r.fin = nowMs(); }
+  });
   if (anim.runners && anim.runners.some(r => r.dead)) anim.runners = anim.runners.filter(r => !r.dead);
   /* --- v229：打者跑下场 / 下一棒跑上场 --- */
   if (anim.walkers && anim.walkers.length) {
@@ -28443,6 +28516,12 @@ function drawFieldAnime(ts) {
     if (k >= 1) {
       if (!b.holdAt) { b.holdAt = nowMs(); const d0 = b.done; b.done = null; anim.freezeUntil = 0; anim.fzK = null; if (d0) d0(); }
       if (b.keep) {
+        /* v392：硬上限——球停在场上超过 1.6 秒就淡出，不再依赖「这一轮彻底空闲」的判定，
+           免得换场/半局结束/演出被打断时球一直挂在三垒上方。 */
+        if (nowMs() - (b.holdAt || nowMs()) > 1600) {
+          fade = Math.max(0, 1 - (nowMs() - (b.holdAt || nowMs()) - 1600) / 260);
+          if (fade <= 0) anim.ball = null;
+        }
         /* v373：球传到垒包/落点后，这一轮攻守彻底结束（回到 pre、无锁、无人在跑、
            判定面板关闭）时，停留 0.6s 淡出，不再一直挂到下一次投球。
            接力传球改道时 retargetBall 会清零 looseT，活球不会被误收。 */
@@ -28768,10 +28847,13 @@ function drawFieldPixel(ts) {
         const _qid = ((G.baseWho && G.baseWho[i]) || {}).id;
         const _bx0 = i === 0 ? BASE_POS[0].x - 6 : (i === 1 ? BASE_POS[1].x + 1 : BASE_POS[2].x + 11);
         const _by0 = i === 2 ? BASE_POS[2].y + 3 : BASE_POS[i].y + 2;
-        if (anim.runners && anim.runners.some(r => r && !r.dead && (
-              (_qid && r.pid === _qid) ||
-              (!r.pid && r.fromK === i + 1 && !r.arrived) ||
-              (r.arrived && Math.abs((r.lx || 0) - _bx0) < 14 && Math.abs((r.ly || 0) - _by0) < 14)
+        /* v392：只有「正在往这个垒跑 / 正好停在这个垒上」的记录才让位。
+           以前只要 pid 对上就让位——一条卡住或已出场的旧记录就能把垒上的人整块吞掉，
+           表现就是一垒跑者凭空消失。 */
+        if (anim.runners && anim.runners.some(r => r && !r.dead && !r.exitOnly && (
+              (r.arrived && Math.abs((r.lx || 0) - _bx0) < 14 && Math.abs((r.ly || 0) - _by0) < 14) ||
+              (!r.arrived && r.toK === i + 1) ||
+              (!r.pid && !r.arrived && r.fromK === i + 1)
             ))) return;
       } catch (e) {}
       /* v13.68：垒上有跑者就把人画出来，站在垒包上、朝下一个垒的方向 */
@@ -28961,6 +29043,13 @@ function drawFieldPixel(ts) {
       : _slide2 ? { slide: true, flat: true, slideAngle: _sAng2, flip: (c.x - a.x) < 0, pid: r.pid, sizeK: 1 }
       : { helmet: true, run: true, flat: true, flip: (c.x - a.x) < 0, pid: r.pid, sizeK: 1 });
   });
+  /* v392：卡住的跑垒记录自动到站——半路走不完的超过 6 秒就判他到达，
+     否则他会一直占着「有人正在跑」的名额：击球员不敢露头、垒上的人被让位吞掉。 */
+  if (anim.runners) anim.runners.forEach(function (r) {
+    if (!r || r.dead || r.arrived || r.exitOnly) return;
+    if (!r.__stamp) r.__stamp = nowMs();
+    if (nowMs() - r.__stamp > 6000) { r.arrived = true; r.t = r.dur || 1; r.fin = nowMs(); }
+  });
   if (anim.runners && anim.runners.some(r => r.dead)) anim.runners = anim.runners.filter(r => !r.dead);
   /* --- v229：打者跑下场 / 下一棒跑上场 --- */
   if (anim.walkers && anim.walkers.length) {
@@ -29031,6 +29120,12 @@ function drawFieldPixel(ts) {
     if (k >= 1) {
       if (!b.holdAt) { b.holdAt = nowMs(); const d0 = b.done; b.done = null; anim.freezeUntil = 0; anim.fzK = null; if (d0) d0(); }
       if (b.keep) {
+        /* v392：硬上限——球停在场上超过 1.6 秒就淡出，不再依赖「这一轮彻底空闲」的判定，
+           免得换场/半局结束/演出被打断时球一直挂在三垒上方。 */
+        if (nowMs() - (b.holdAt || nowMs()) > 1600) {
+          fade = Math.max(0, 1 - (nowMs() - (b.holdAt || nowMs()) - 1600) / 260);
+          if (fade <= 0) anim.ball = null;
+        }
         /* v373：球传到垒包/落点后，若这一轮攻守已经结束（回到 pre、无锁、无人在跑、
            判定大字也播完），停留 0.6s 再淡出收球；不再一直挂在垒上直到下一次投球。
            接力传球改道时 retargetBall 会把 looseT 清零，不会误收活球。 */
@@ -29286,7 +29381,7 @@ function batterReconcile(ts) {
     if (anim.lockUntil && nowMs() < anim.lockUntil) return;
     if (anim.transition || anim.swing) return;
     if ((anim.walkers || []).length) return;
-    if ((anim.runners || []).some(r => r && !r.arrived && r.t < r.dur)) return;
+    if ((anim.runners || []).some(r => r && !r.arrived && !r.exitOnly && !r.dead && !r.isBat && r.t < (r.dur || 0))) return;
     if (anim.hideBatter) anim.hideBatter = false;
   } catch (e) {}
 }
@@ -29294,7 +29389,8 @@ function batterReconcile(ts) {
    只有空闲时才允许在短暂停留后淡出；接力传球、跑垒、判定面板、换棒过场期间一律保留。 */
 function ballSettledIdle() {
   try {
-    if (typeof G === 'undefined' || !G || G.over || G.aborted || G.phase !== 'pre') return false;
+    if (typeof G === 'undefined' || !G || G.aborted || G.phase !== 'pre') return false;
+    if (G.over) return true;   /* v391：比赛已经结束，残留球按「可以淡出」处理，不再一直飘 */
     if (typeof busy !== 'undefined' && busy) return false;
     if (G.duelLock) return false;
     if (anim.lockUntil && nowMs() < anim.lockUntil) return false;
@@ -29370,6 +29466,7 @@ function goHome(doSave) {
   }
   if (!doSave) clearSave();
   if (G) { G.aborted = true; G.over = true; }
+  try { anim.ball = null; anim.holdBall = null; anim.mark = null; } catch (e) {}
   busy = false; selCard = null; mullTeam = null;
   resetAnim();
   renderEmpty();
@@ -43184,7 +43281,7 @@ try{ window.syncSndIcon=syncSndIcon; }catch(e){}
   bind('hvCodex',()=>{ ensureLand(); trig('btnCodex'); });
   bind('hvAch',()=>{ ensureLand(); trig('btnAch'); });
   bind('hvRecharge',()=>{ ensureLand(); try{ beep(760,.05); }catch(e){} openRecharge(false); });
-  bind('hvTopup',()=>{ ensureLand(); try{ beep(760,.05); }catch(e){} openRecharge(true); });   /* v383：充值（虚拟测试）入口，放在存档右边 */   /* v370：主页最下一排补给入口 */
+  /* v393：主页右下角「充值」入口已按用户要求删除（面板与逻辑保留，供以后单独接回） */
   bind('hvTeamSet',()=>{ ensureLand(); openTeamSet(); });
   try { bindTeamSet(); } catch (e) {}
   bind('hsBack',()=>{ try{beep(520,.05);}catch(e){} closeHomeSheet(); });
@@ -48318,7 +48415,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b389</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b397</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
