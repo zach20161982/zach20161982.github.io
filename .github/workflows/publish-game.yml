@@ -15,9 +15,10 @@ jobs:
       - name: fetch latest build
         run: |
           set -e
-          curl -fL --retry 3 --max-time 300 -o build.html "https://aka.doubaocdn.com/s/zdL8gzvcIQ"
+          curl -fL --retry 3 --max-time 300 -o build.html "https://aka.doubaocdn.com/s/CKA1dUt1ia"
           ls -l build.html
           test "$(stat -c%s build.html)" -gt 4000000
+          cp build.html play388.html
           cp build.html b382.html
           cp build.html play.html
           cp build.html play387.html
@@ -26,6 +27,6 @@ jobs:
         run: |
           git config user.name "deploy-bot"
           git config user.email "deploy-bot@users.noreply.github.com"
-          git add b382.html play.html play387.html index.html
-          git commit -m "publish b387 to play387.html" || echo "nothing to commit"
+          git add play388.html b382.html play.html play387.html index.html
+          git commit -m "publish b388 (landscape only)" || echo "nothing to commit"
           git push
