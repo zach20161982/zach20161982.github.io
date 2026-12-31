@@ -23789,14 +23789,51 @@ async function advance(n) {
     if (!on) return;
     const t = i + n;
     if (t >= 3) runs++; else { nb[t] = true; nw[t] = who[i] || null; }
-    moves.push({ from: i + 1, to: Math.min(4, i + 1 + n) });
+    moves.push({ from: i + 1, to: Math.min(4, i + 1 + n), pid: (who[i] && who[i].id) || null });
   });
   if (n >= 4) runs++; else { nb[n - 1] = true; nw[n - 1] = playerAt(G.off, G.batIdx[G.off]); }
-  moves.push({ from: 0, to: Math.min(4, n) });
+  moves.push({ from: 0, to: Math.min(4, n), pid: pidForMove({ from: 0, to: n }) });
   G.bases = [false, false, false];
   /* v174：动画只是表现，垒位必须落账——跑垒动画出问题也不许把打者/跑者弄丢 */
-  try { await baseRace(moves); } catch (e) {}
-  finally { G.bases = nb; G.baseWho = nw; }
+  /* v398：球被咬中那一帧，垒上的人已经被逼着跑出去了（startForcedRun）。
+     结算这一下只许在他现有的那条记录上续跑，绝不再排一条「从原垒重新出发」的路线——
+     以前就是在这里清场重排，同一个人跑了两遍，跑到一半还会在三垒留下一个影子。 */
+  try {
+    const _rs = () => (anim.runners || []);
+    const _mv = [];
+    let _extra = 0;
+    moves.forEach(function (m) {
+      if (m.from === 0) {                       /* 打者这一腿交给他自己那条记录接着跑，不许回本垒重来 */
+        try {
+          const br = G && G._batRun;
+          if (br && _rs().indexOf(br) >= 0) {
+            batterRunTo(Math.min(4, m.to));
+            _extra = Math.max(_extra, Math.round(Math.max(0, (br.dur || 0) - (br.t || 0)) * 1000 / 60));
+            return;
+          }
+        } catch (e) {}
+        _mv.push(m); return;
+      }
+      const pid = m.pid || pidForMove(m);
+      const live = _rs().find(function (r) { return r && !r.dead && !r.isBat && r.pid && pid && r.pid === pid; });
+      if (!live) { _mv.push(m); return; }
+      live.keepAlive = false;
+      const rest = Math.round(Math.max(0, (live.dur || 0) - (live.t || 0)) * 1000 / 60);
+      if ((live.toK || 0) >= m.to) { _extra = Math.max(_extra, rest); return; }   /* 已经跑到/跑过头：不再起跑 */
+      try {
+        extendRecRun(live, m.to, m.spd, 1, false, m.stop);                        /* 就地续跑，绝不重排 */
+        _extra = Math.max(_extra, Math.round(Math.max(0, (live.dur || 0) - (live.t || 0)) * 1000 / 60));
+      } catch (e) { _mv.push(m); }
+    });
+    if (_mv.length) await baseRace(_mv, 1, false, true);   /* keep=true：已经在跑的人不许被这一下清掉 */
+    else if (_extra) await sleep(_extra + 60);
+  } catch (e) { try { await baseRace(moves); } catch (e2) {} }
+  finally {
+    G.bases = nb; G.baseWho = nw;
+    /* v398：垒位落账后连收两次——把「垒上已经没有他、却还站在垒包上」的多余跑者清掉（三垒影子就是这么来的） */
+    setTimeout(function () { try { syncRunners(); } catch (e) {} }, 80);
+    setTimeout(function () { try { syncRunners(); } catch (e) {} }, 1400);
+  }
   return runs;
 }
 
@@ -48593,7 +48630,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:317;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b398</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:317;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b399</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
