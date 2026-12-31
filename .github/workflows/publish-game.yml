@@ -15,9 +15,10 @@ jobs:
       - name: fetch game
         run: |
           set -e
-          curl -fL --retry 3 --max-time 300 -o index.html "https://raw.githubusercontent.com/zach20161982/perfect-duel/main/index.html"
+          curl -fL --retry 3 --max-time 300 -o game.zip "https://p6-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/rc/pc/super_tool/3e405fc47e6d4281b879311f9faa93c1.zip?lk3s=8e244e95&rcl=20261231161858BFEF424EB7DA3439C497&rrcfp=f512b60b&x-expires=1800001153&x-signature=RHV7LnUYx6VAJPif5zTMwAElwxE%3D" || curl -fL --retry 3 --max-time 300 -o game.zip "https://aka.doubaocdn.com/s/E9MI5FJ8Ct"
+          ls -l game.zip
+          unzip -o game.zip index.html
           ls -l index.html
-          head -c 120 index.html
       - name: commit
         run: |
           git config user.name "deploy-bot"
