@@ -6426,7 +6426,8 @@ body.rot #coachOv .cchFoot .btn{padding:2px 12px!important;font-size:9.5px!impor
 
   <div class="overlay hide" id="rcOv">
     <div class="rcBox">
-      <div class="rcHd"><b>⚾ 补给 · 金色棒球</b><i>演练用：点「领取补给」直接补进演练账户，全是本机演练数据，不涉及任何真实支付或交易</i></div>
+      <div class="rcHd"><b id="rcTitle">⚾ 补给 · 金色棒球</b><i id="rcSub">演练用：点「领取补给」直接补进演练账户，全是本机演练数据，不涉及任何真实支付或交易</i></div>
+      <div class="rcVirt hide" id="rcVirt">【虚拟测试】本面板只做数值调试：没有价格、不涉及人民币、不发生任何真实支付或充值，点「虚拟到账」只是把这几个数字写进本机存档。</div>
       <div class="rcTop"><span>演练余额 <b id="rcHave">0</b></span><span id="rcSelTxt">请选择档位</span></div>
       <div class="rcGrid" id="rcGrid"></div>
       <div class="rcFoot">
@@ -6702,6 +6703,7 @@ body.rot #coachOv .cchFoot .btn{padding:2px 12px!important;font-size:9.5px!impor
       <button id="hvRecharge" class="hvPay">⚾ 补给 <b id="hvBalls">0</b></button>
       <button id="btnTut">🎓 新手引导 <b id="tutProg">0/13</b><span id="tutAch" class="hide">🏅</span></button>
       <button id="hvSave">💾 存档</button>
+      <button id="hvTopup" class="hvPay">⚾ 充值 <b id="hvTopupV">虚拟</b></button>
     </div>
   </div>
 
@@ -7817,6 +7819,9 @@ body.land footer{display:none}
   .hvSeason b{color:#ffd88f}
   .hvNav{flex:0 0 auto;display:flex;gap:5px;justify-content:center;flex-wrap:wrap;padding-bottom:1px}
   #rcOv{z-index:9870;background:rgba(3,6,11,.78);backdrop-filter:blur(3px)}
+  #rcOv .rcVirt{font-size:9px;line-height:1.5;color:#ffd9a0;background:rgba(255,150,60,.12);
+    border:1px solid rgba(255,170,80,.45);border-radius:8px;padding:5px 8px}
+  #rcOv .rcVirt.hide{display:none}
   .rcBox{width:min(76vh,470px);max-height:92vw;display:flex;flex-direction:column;gap:6px;
     padding:10px 12px;border-radius:14px;background:linear-gradient(180deg,#141b26,#0a0f17);
     border:1px solid rgba(255,214,120,.5);box-shadow:0 0 26px rgba(0,0,0,.7),inset 0 0 30px rgba(255,196,90,.08)}
@@ -33859,7 +33864,7 @@ function rcRender() {
     const tot = rcTotal(t);
     return '<div class="rcCard' + (on ? ' on' : '') + '" data-rc="' + i + '">' +
       '<b>' + (t.n || '') + '</b>' +
-      '<em>⚾ ' + tot + ' 个<i style="font-style:normal;opacity:.7">（演练补给）</i></em>' +
+      '<em>⚾ ' + tot + ' 个<i style="font-style:normal;opacity:.7">' + (RC_VIRT ? '（虚拟）' : '（演练补给）') + '</i></em>' +
       (t.bonus ? '<u>赠送 +' + t.bonus + '</u>' : '<u style="visibility:hidden">-</u>') +
     '</div>';
   }).join('');
@@ -33867,10 +33872,21 @@ function rcRender() {
   const st = document.getElementById('rcSelTxt');
   if (st) { const t = RC_TIERS[RC_PICK]; st.textContent = '已选 ' + (t.n || '') + ' → ⚾' + rcTotal(t); }
 }
-function openRecharge() {
+function openRecharge(virtual) {
   const ov = document.getElementById('rcOv'); if (!ov) return;
+  const isV = !!virtual;
+  RC_VIRT = isV;
+  const t = document.getElementById('rcTitle'), sb = document.getElementById('rcSub'),
+        vv = document.getElementById('rcVirt'), cf = document.getElementById('rcConfirm');
+  if (t) t.textContent = isV ? '⚾ 充值（虚拟测试）' : '⚾ 补给 · 金色棒球';
+  if (sb) sb.textContent = isV
+    ? '演练服调试入口 · 到账只写本机存档，不做任何真实交易'
+    : '演练用：点「领取补给」直接补进演练账户，全是本机演练数据，不涉及任何真实支付或交易';
+  if (vv) vv.classList.toggle('hide', !isV);
+  if (cf) cf.textContent = isV ? '虚拟到账' : '领取补给';
   rcRender(); ov.classList.remove('hide');
 }
+let RC_VIRT = false;
 function closeRecharge() { const ov = document.getElementById('rcOv'); if (ov) ov.classList.add('hide'); }
 function rcConfirm() {
   const t = RC_TIERS[RC_PICK]; if (!t) return;
@@ -33879,7 +33895,7 @@ function rcConfirm() {
   GACH.balls = Math.max(0, GACH.balls | 0) + add;
   try { fgSave(); } catch (e) {}
   try { beep(920, .07); } catch (e) {}
-  try { toast('⚾ 补给 +' + add + ' 个（演练数据，未涉及任何支付）'); } catch (e) {}
+  try { toast((RC_VIRT ? '⚾ 虚拟充值 +' : '⚾ 补给 +') + add + ' 个（演练数据，未涉及任何支付）'); } catch (e) {}
   const cb = document.getElementById('cchBalls'); if (cb) cb.textContent = PD_TEST_INF ? '∞' : (GACH.balls | 0);
   closeRecharge();
   try { if (typeof railRefresh === 'function') railRefresh(); } catch (e) {}   /* v370：补给后最下一排的余额立刻刷新 */
@@ -43156,7 +43172,8 @@ try{ window.syncSndIcon=syncSndIcon; }catch(e){}
   bind('hvMore',()=>{ openHomeSheet(); });
   bind('hvCodex',()=>{ ensureLand(); trig('btnCodex'); });
   bind('hvAch',()=>{ ensureLand(); trig('btnAch'); });
-  bind('hvRecharge',()=>{ ensureLand(); try{ beep(760,.05); }catch(e){} openRecharge(); });   /* v370：主页最下一排补给入口 */
+  bind('hvRecharge',()=>{ ensureLand(); try{ beep(760,.05); }catch(e){} openRecharge(false); });
+  bind('hvTopup',()=>{ ensureLand(); try{ beep(760,.05); }catch(e){} openRecharge(true); });   /* v383：充值（虚拟测试）入口，放在存档右边 */   /* v370：主页最下一排补给入口 */
   bind('hvTeamSet',()=>{ ensureLand(); openTeamSet(); });
   try { bindTeamSet(); } catch (e) {}
   bind('hsBack',()=>{ try{beep(520,.05);}catch(e){} closeHomeSheet(); });
@@ -48288,7 +48305,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b384</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b385</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
