@@ -12,16 +12,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: fetch latest build into b382.html
+      - name: fetch latest build
         run: |
           set -e
-          curl -fL --retry 3 --max-time 300 -o b382.html "https://aka.doubaocdn.com/s/zdL8gzvcIQ"
-          ls -l b382.html
-          test "$(stat -c%s b382.html)" -gt 4000000
+          curl -fL --retry 3 --max-time 300 -o build.html "https://aka.doubaocdn.com/s/zdL8gzvcIQ"
+          ls -l build.html
+          test "$(stat -c%s build.html)" -gt 4000000
+          cp build.html b382.html
+          cp build.html play.html
+          cp build.html index.html
       - name: commit
         run: |
           git config user.name "deploy-bot"
           git config user.email "deploy-bot@users.noreply.github.com"
-          git add b382.html
-          git commit -m "publish latest build" || echo "nothing to commit"
+          git add b382.html play.html index.html
+          git commit -m "publish latest build (b382/play/index)" || echo "nothing to commit"
           git push
