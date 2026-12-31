@@ -15,7 +15,7 @@ jobs:
       - name: fetch latest build
         run: |
           set -e
-          curl -fL --retry 3 --max-time 300 -o build.html "https://aka.doubaocdn.com/s/FhmjTcsR0y"
+          curl -fL --retry 3 --max-time 300 -o build.html "https://aka.doubaocdn.com/s/EmrpCu6eBq"
           ls -l build.html
           test "$(stat -c%s build.html)" -gt 4000000
           cp build.html play398.html
