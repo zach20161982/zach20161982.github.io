@@ -47522,6 +47522,17 @@ function advRewLabel(rw){
   const dvRun = (team, idx) => Math.round((num(team, idx, 'spd') + num(team, idx, 'pow')) / 2);
   const pName = (team, idx) => { try { return playerAt(team, idx).name; } catch (e) { return '投手'; } };
   const cands = g => { const o = []; for (let i = 0; i < 3; i++) if (g.bases[i] && (i === 2 || !g.bases[i + 1])) o.push(i); return o; };
+  /* v400：每半局「偷垒」「牵制」各只能用一次 —— 用掉之后这两张牌从卡包和头顶一起消失。
+     半局键 = 局数×2 + 上下半，换半局自动清零。 */
+  function huHalfKey(g) { return (g.inning || 1) * 2 + (g.top ? 0 : 1); }
+  function huState(g) {
+    if (!g._hu || g._huKey !== huHalfKey(g)) { g._huKey = huHalfKey(g); g._hu = { st: 0, pk: 0 }; }
+    return g._hu;
+  }
+  function huSt(g) { return !!(huState(g).st); }
+  function huPk(g) { return !!(huState(g).pk); }
+  function markSt(g) { try { huState(g).st = 1; } catch (e) {} }
+  function markPk(g) { try { huState(g).pk = 1; } catch (e) {} }
 
   function ensure() {
     const g = g0();
@@ -47855,6 +47866,7 @@ function advRewLabel(rw){
     const r = g.rb[team].atk;
     if (idx == null) idx = r.hand.indexOf('st');
     if (idx < 0 || r.hand[idx] !== 'st') { try { toast('手里没有偷垒牌'); } catch (e) {} return; }
+    if (huSt(g)) { try { toast('本半局偷垒已经用过了，等下一半局'); } catch (e) {} return; }
     const c = cands(g);
     let from = (typeof from0 === 'number') ? from0 : c[0];
     if (from == null || !g.bases[from] || (from < 2 && g.bases[from + 1])) { try { toast('前方垒上有人，偷不了'); } catch (e) {} return; }
@@ -47871,6 +47883,7 @@ function advRewLabel(rw){
       }
     }
     play(g, team, 'atk', idx);
+    markSt(g);
     g._plHideUntil = nowMs2() + 3200;
     busy = true; g.phase = 'busy'; try { render(); } catch (e) {}
     try { beep(520, .06, 'triangle'); } catch (e) {}
@@ -48013,11 +48026,13 @@ function advRewLabel(rw){
     const r = g.rb[team].def;
     if (idx == null) idx = r.hand.indexOf('pk');
     if (idx < 0 || r.hand[idx] !== 'pk') { try { toast('手里没有牵制牌'); } catch (e) {} return; }
+    if (huPk(g)) { try { toast('本半局牵制已经用过了，等下一半局'); } catch (e) {} return; }
     /* 牵制随时可以触发：只要垒上有人，想去哪个垒就去哪个垒（默认最先有人的那个垒） */
     let from = (typeof from0 === 'number') ? from0 : -1;
     if (from < 0) { for (let i = 0; i < 3; i++) { if (g.bases[i]) { from = i; break; } } }
     if (from < 0 || !g.bases[from]) { try { toast('垒上没人，牵不了'); } catch (e) {} return; }
     play(g, team, 'def', idx);
+    markPk(g);
     g._plHideUntil = nowMs2() + 3200;
     const pct = cl(46 + 1.7 * (dvDef(team, 0) - dvRun(g.off, runIdx(g, from))), 10, 74);
     try { lpush('🧲 ' + (TN[team] || team) + ' 主动牵制' + LZ[from] + '：抓到率 ' + Math.round(pct) + '%', 'def'); } catch (e) {}
@@ -48026,7 +48041,9 @@ function advRewLabel(rw){
   async function aiPick(g, def) {
     const i = g.rb[def].def.hand.indexOf('pk');
     if (i < 0) return;
+    if (huPk(g)) return;                 /* v400：人机也守「每半局一次牵制」 */
     play(g, def, 'def', i);
+    markPk(g);
     const pct = cl(46 + 1.7 * (dvDef(def, 0) - dvRun(g.off, runIdx(g, 0))), 10, 74);
     try { lpush('🧲 ' + (TN[def] || def) + ' 投手主动牵制一垒：抓到率 ' + Math.round(pct) + '%', 'def'); } catch (e) {}
     await resolvePickoff(def, 0, pct);
@@ -48054,7 +48071,7 @@ function advRewLabel(rw){
         if (!g.bases[i]) continue;
         if (i < 2 && g.bases[i + 1]) continue;          /* 前面那个垒有人就偷不了 */
         const items = [];
-        const st = ix('st'); if (st >= 0) items.push({ k: 'st', t: '偷', i: st, f: i });
+        const st2 = ix('st'); if (st2 >= 0 && !huSt(g)) items.push({ k: 'st', t: '偷', i: st2, f: i });
         /* v359：跑垒员头顶只挂「偷」；「回」是反制牌、只在对方牵制你时才弹出来，不挂头顶 */
         if (items.length) out.push({ p: BASE_POS[i], items: items, up: 16 });
       }
@@ -48062,7 +48079,7 @@ function advRewLabel(rw){
     } else {
       /* 守备：牵制牌挂在每个有人的跑者头顶（想去哪个垒牵就点谁的头顶），发呆挂投手头顶 */
       const pk = ix('pk');
-      if (pk >= 0) {
+      if (pk >= 0 && !huPk(g)) {
         for (let i = 0; i < 3; i++) {
           if (!g.bases[i]) continue;
           out.push({ p: BASE_POS[i], items: [{ k: 'pk', t: '牵', i: pk, f: i }], up: 16 });
@@ -48109,6 +48126,8 @@ function advRewLabel(rw){
       const c = r.hand[i];
       if (!c) { html += '<div class="plK empty"><b>—</b><i>空</i></div>'; continue; }
       let ok = true;
+      /* v400：本半局的偷/牵用掉以后，这格直接变空牌位（不出现，也不留灰色可点） */
+      if ((c === 'st' && huSt(g)) || (c === 'pk' && huPk(g))) { html += '<div class="plK empty"><b>—</b><i>空</i></div>'; continue; }
       if (c === 'st') ok = batting && cands(g).length > 0;
       if (c === 'pk') ok = !batting && !!(g.bases[0] || g.bases[1] || g.bases[2]);
       if (c === 'idle' && r.idleUsed) ok = false;
@@ -48117,9 +48136,9 @@ function advRewLabel(rw){
     document.getElementById('plH').innerHTML = html;
     document.getElementById('plF').textContent = (role === 'atk' ? '库30·偷8回8呆14' : '库30·牵8抓8呆14') + (r.pity ? ' ·+' + r.pity * 10 + '%' : '');
     const ge = document.getElementById('plG');
-    if (batting) { const c2 = cands(g); ge.textContent = c2.length ? '可偷' + (c2[0] === 2 ? '本垒' : LZ[c2[0] + 1]) : '垒上没人'; }
-    else { const any = !!(g.bases[0] || g.bases[1] || g.bases[2]); ge.textContent = any ? '垒上有人 · 可牵' : '垒上没人'; }
-    ge.classList.toggle('on', batting ? cands(g).length > 0 : !!(g.bases[0] || g.bases[1] || g.bases[2]));
+    if (batting) { const c2 = cands(g); ge.textContent = !c2.length ? '垒上没人' : (huSt(g) ? '本半局偷垒已用' : '可偷' + (c2[0] === 2 ? '本垒' : LZ[c2[0] + 1])); }
+    else { const any = !!(g.bases[0] || g.bases[1] || g.bases[2]); ge.textContent = !any ? '垒上没人' : (huPk(g) ? '本半局牵制已用' : '垒上有人 · 可牵'); }
+    ge.classList.toggle('on', batting ? (cands(g).length > 0 && !huSt(g)) : (!!(g.bases[0] || g.bases[1] || g.bases[2]) && !huPk(g)));
   }
   function refresh() {
     const g = ensure();
@@ -48141,7 +48160,7 @@ function advRewLabel(rw){
     if (batting) {
       if (!cands(g).length) { hideBox(); return; }
     } else {
-      const _onBase = !!(g.bases[0] || g.bases[1] || g.bases[2]);
+      const _onBase = !!(g.bases[0] || g.bases[1] || g.bases[2]) && !huPk(g);
       const _has = r.hand.some(c => c === 'pk' ? _onBase : (c === 'idle' ? !r.idleUsed : !!c));
       if (!_has) { hideBox(); return; }
     }
@@ -48149,7 +48168,7 @@ function advRewLabel(rw){
     if ((g._plHideUntil || 0) > nowMs2()) { hideBox(); return; }
     const groups = buildChips(g, batting, team, role);
     if (!r.hand.length) { hideBox(); return; }
-    const s2 = [batting ? 1 : 0, r.hand.join(','), r.pity, (g.bases || []).map(b => b ? 1 : 0).join(''),
+    const s2 = [batting ? 1 : 0, r.hand.join(','), r.pity, (huSt(g) ? 1 : 0) + '' + (huPk(g) ? 1 : 0), (g.bases || []).map(b => b ? 1 : 0).join(''),
       (stageEl && stageEl.clientWidth) || 0, (stageEl && stageEl.clientHeight) || 0].join('#');
     if (s2 !== sig) {
       sig = s2;
@@ -48170,7 +48189,7 @@ function advRewLabel(rw){
       const key = [g.inning, g.top ? 1 : 0, g.batIdx[g.off] | 0].join('|');
       if (g._aiPkKey !== key) {
         g._aiPkKey = key;
-        if (g.rb[g.def].def.hand.indexOf('pk') >= 0 && Math.random() < 0.35) aiPick(g, g.def);
+        if (g.rb[g.def].def.hand.indexOf('pk') >= 0 && !huPk(g) && Math.random() < 0.35) aiPick(g, g.def);
       }
     }
   }
@@ -48269,7 +48288,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b382</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b384</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
