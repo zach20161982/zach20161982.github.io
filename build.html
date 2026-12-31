@@ -47702,10 +47702,78 @@ function advRewLabel(rw){
       try { r.luk = lukCalc(playerAt(t, pi)); } catch (e) { r.luk = Math.round(LUK_BASE); }
       r.hand = [];
       r.idleUsed = 0;                                /* v358：每一抽只能用一张呆 */
-      for (let k = 0; k < HAND; k++) r.hand.push(draw1(r, role));
+      /* v398：换打者时人类这一侧先把牌收回去，等他自己点「抽牌」；人机照旧自动发 */
+      r.drew = 0;                                    /* v398：这一棒抽过没有（重抽才收费） */
+      if (g.human && g.human[t]) { r.needDraw = 1; }
+      else { r.needDraw = 0; for (let k = 0; k < HAND; k++) r.hand.push(draw1(r, role)); }
     }));
     return true;
   }
+  /* ---------- v398：手动抽牌（牌从牌库飞到卡位） ---------- */
+  /* v398：每一棒第一次抽免费，同一棒再抽（重抽）花 1 点策略值 */
+  function drawCost(r) { return r.drew ? 1 : 0; }
+  function drawHandNow(team, role) {
+    const g = ensure(); if (!g) return;
+    if (busy || g.phase !== 'pre') { try { toast('这一球已经在打了'); } catch (e) {} return; }
+    const r = g.rb[team][role];
+    const cost = drawCost(r);
+    if (cost > 0) {
+      const sp = (g.sp && typeof g.sp[team] === 'number') ? g.sp[team] : null;
+      if (sp != null && sp < cost) { try { toast('策略值不够：重抽要 1 点，现在只有 ' + sp + ' 点'); beep(220, .12, 'square'); } catch (e) {} return; }
+      if (sp != null) g.sp[team] = sp - cost;
+      r.pity = (r.pity || 0) + 1;
+      try { lpush('🎴 ' + (TN[team] || team) + ' 重抽卡库（-1 策略）', 'dim'); } catch (e) {}
+    }
+    r.hand = []; r.needDraw = 0; r.drew = 1;
+    for (let k = 0; k < HAND; k++) r.hand.push(draw1(r, role));
+    sig = '';
+    try { renderBox(g, !!g.human[g.off], team, role); } catch (e) {}
+    try { flyDraw(role); } catch (e) {}
+    try { beep(760, .06); } catch (e) {}
+    try { sfxClick(); } catch (e) {}
+  }
+  /* 牌从左边牌库飞进三个卡位：飞的克隆挂在 #plFlyHost 里，
+     这个节点不参与 renderBox 重绘，所以每 260ms 的刷新不会把动画打断 */
+  function flyDraw(role) {
+    try {
+      const deck = box.querySelector('.plDeck');
+      const slots = [].slice.call(box.querySelectorAll('#plH .plK'));
+      if (!deck || !slots.length) return;
+      let host = box.querySelector('#plFlyHost');
+      if (!host) { host = document.createElement('div'); host.id = 'plFlyHost'; box.appendChild(host); }
+      const br = box.getBoundingClientRect(), dr = deck.getBoundingClientRect();
+      const sx = dr.left - br.left + dr.width / 2, sy = dr.top - br.top + dr.height / 2;
+      slots.forEach(function (s, i) {
+        const r2 = s.getBoundingClientRect();
+        const tx = r2.left - br.left, ty = r2.top - br.top;
+        const el = document.createElement('div');
+        el.className = 'plFly ' + role;
+        el.innerHTML = '<b>?</b>';
+        el.style.left = tx.toFixed(1) + 'px'; el.style.top = ty.toFixed(1) + 'px';
+        el.style.width = r2.width.toFixed(1) + 'px'; el.style.height = r2.height.toFixed(1) + 'px';
+        host.appendChild(el);
+        s.style.opacity = '0';
+        const dx = sx - tx, dy = sy - ty;
+        const an = el.animate([
+          { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(.42) rotate(-20deg)', opacity: 0 },
+          { transform: 'translate(' + (dx * .5).toFixed(1) + 'px,' + (dy * .5 - 22).toFixed(1) + 'px) scale(.86) rotate(9deg)', opacity: 1, offset: .55 },
+          { transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1 }
+        ], { duration: 440, delay: 50 + i * 110, easing: 'cubic-bezier(.22,.9,.28,1)', fill: 'both' });
+        an.onfinish = function () {
+          try {
+            el.remove();
+            const cur = box.querySelector('#plH .plK[data-i="' + i + '"]');
+            if (cur) {
+              cur.style.opacity = '';
+              cur.classList.add('land');
+              setTimeout(function () { try { cur.classList.remove('land'); } catch (e) {} }, 340);
+            }
+          } catch (e) {}
+        };
+      });
+    } catch (e) {}
+  }
+
   /* ---------- 第五项属性：幸运（v346） ----------
      四项属性合计恒为 350 → 均值 350/4 = 87.5；再按卡牌等级系数放缩，
      得到 C/B/A/S/SS/3S/4S 各自的幸运值：44 / 54 / 68 / 88 / 107 / 127 / 149。
@@ -47843,9 +47911,10 @@ function advRewLabel(rw){
   #plBox .plK.empty b{color:#7d93a3}
   #plBox .plK.dead{filter:grayscale(1) brightness(.55);cursor:default}
   #plBox.pk .plK{background:linear-gradient(180deg,#17405a,#0a1e29);border-color:#4a9cc4}
+  #plBox.pk .plK.back{background:repeating-linear-gradient(135deg,#12384f 0 7px,#0e2a3c 7px 14px);border-color:#5b8aa5}
   #plBox.pk .plK b{color:#bfe9ff}
   #plBox.pk .plK i{color:#8fc3da}
-  #plBox .plR{display:flex;flex-direction:column;gap:1px;min-width:88px}
+  #plBox .plR{display:flex;flex-direction:column;gap:1px;min-width:104px;flex:0 0 auto;padding-right:3px}
   #plBox .plG{font-size:10px;line-height:1.2;color:#ffd98a;letter-spacing:.2px;white-space:nowrap}
   #plBox .plG.on{color:#9ef0bd}
   #plBox .plF{font-size:8px;line-height:1.2;color:#8fb2c4;letter-spacing:.1px;white-space:nowrap}
@@ -47907,11 +47976,80 @@ function advRewLabel(rw){
   #plRun .chip.rt{background:linear-gradient(180deg,#17503c,#0a241a);border-color:#4bb98c;color:#a9f2d2}
   #plRun .chip.pk{background:linear-gradient(180deg,#17405a,#0a1e29);border-color:#4a9cc4;color:#bfe9ff}
   #plRun .chip:active{transform:scale(.93)}
+  /* ===== v398：卡库三张牌做成名片 + 牌库抽牌 + 飞卡动效 ===== */
+  #plBox{padding:6px 10px 6px 6px;gap:7px;border-radius:18px}
+  #plBox .plDeck{position:relative;flex:0 0 auto;width:40px;height:54px;border-radius:9px;cursor:pointer;
+    background:linear-gradient(180deg,#2a4b66,#0c1c28);border:1.5px solid #7fa8bd;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 3px 9px rgba(0,0,0,.5)}
+  #plBox .plDeck::before{content:"";position:absolute;left:5px;right:5px;top:-4px;height:6px;border-radius:5px 5px 0 0;
+    background:linear-gradient(180deg,#4a7d9e,#1b3850);border:1px solid #7fa8bd;border-bottom:0}
+  #plBox .plDeck::after{content:"抽牌";position:absolute;inset:0;display:grid;place-items:center;
+    font:800 11px/1.05 "Noto Sans CJK SC",system-ui,sans-serif;color:#ffe6a8;letter-spacing:.5px;
+    text-shadow:0 1px 2px rgba(0,0,0,.85)}
+  #plBox .plDeck.wait{animation:plDeckPulse 1.5s ease-in-out infinite}
+  #plBox .plDeck:active{transform:scale(.95)}
+  @keyframes plDeckPulse{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 0 0 rgba(255,205,95,0),0 3px 9px rgba(0,0,0,.5)}
+    50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 0 14px rgba(255,205,95,.85),0 3px 9px rgba(0,0,0,.5)}}
+  #plBox .plH{position:relative;display:flex;gap:5px}
+  #plBox .plK{width:64px;height:84px;border-radius:9px;overflow:hidden;display:flex;flex-direction:column;
+    position:relative;cursor:pointer;border:1.5px solid #d09a3c;
+    background:linear-gradient(180deg,#15323f,#081620);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 8px rgba(0,0,0,.5)}
+  #plBox .plK::after{content:"";position:absolute;left:0;right:0;top:0;height:21px;pointer-events:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0))}
+  #plBox .plKn{display:block;position:relative;z-index:2;font:800 12px/1 "Noto Sans CJK SC",system-ui,sans-serif;
+    letter-spacing:1px;text-align:center;padding:5px 0 4px;color:#301a00;
+    background:linear-gradient(180deg,#fff0b8,#ffc44d 46%,#d98f14);text-shadow:0 1px 0 rgba(255,255,255,.55)}
+  #plBox .plKa{flex:1 1 auto;display:grid;place-items:center;line-height:1}
+  #plBox .plKg{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;
+    font:900 19px/1 "Noto Sans CJK SC",system-ui,sans-serif;color:#ffe6a8;
+    background:radial-gradient(circle at 50% 42%,rgba(255,205,95,.26),rgba(0,0,0,.34) 72%);
+    border:1px solid rgba(255,205,95,.5);text-shadow:0 2px 3px rgba(0,0,0,.8)}
+  #plBox .plKg.q{color:#a9d3e8;border-color:rgba(140,190,215,.55);
+    background:radial-gradient(circle at 50% 42%,rgba(120,190,225,.22),rgba(0,0,0,.34) 72%)}
+  #plBox .plK.rt .plKg{color:#c8ffe9;border-color:rgba(75,185,140,.62);background:radial-gradient(circle at 50% 42%,rgba(75,185,140,.28),rgba(0,0,0,.36) 72%)}
+  #plBox .plK.pk .plKg{color:#d6f2ff;border-color:rgba(74,156,196,.62);background:radial-gradient(circle at 50% 42%,rgba(74,156,196,.28),rgba(0,0,0,.36) 72%)}
+  #plBox .plK.idle .plKg{color:#e4edf5;border-color:rgba(123,143,166,.62);background:radial-gradient(circle at 50% 42%,rgba(123,143,166,.26),rgba(0,0,0,.36) 72%)}
+  #plBox .plKd{flex:0 0 auto;font:9px/1.2 "Noto Sans CJK SC",system-ui,sans-serif;color:#bfd8e6;
+    text-align:center;padding:2px 3px 4px;letter-spacing:.2px}
+  #plBox .plK.rt{border-color:#4bb98c}
+  #plBox .plK.rt .plKn{background:linear-gradient(180deg,#c6f7e2,#4bb98c 52%,#1d7a58);color:#062018;text-shadow:none}
+  #plBox .plK.idle{border-color:#7b8fa6}
+  #plBox .plK.idle .plKn{background:linear-gradient(180deg,#e7eef5,#9fb3c6 50%,#5f7185);color:#101a24;text-shadow:none}
+  #plBox .plK.pk{border-color:#4a9cc4}
+  #plBox .plK.pk .plKn{background:linear-gradient(180deg,#d5f0ff,#63b6dd 50%,#206e93);color:#04141d;text-shadow:none}
+  #plBox .plK.cut{border-color:#3fb8b0}
+  #plBox .plK.cut .plKn{background:linear-gradient(180deg,#d6fbf7,#48c8bf 50%,#187f78);color:#04181a;text-shadow:none}
+  #plBox .plK.back{background:repeating-linear-gradient(135deg,#12384f 0 7px,#0e2a3c 7px 14px);border-color:#5b8aa5}
+  #plBox .plK.back .plKn{background:linear-gradient(180deg,#afe0f2,#5f9cbb 55%,#2c6685);color:#04141d;text-shadow:none}
+  #plBox .plK.back.wait{cursor:pointer;animation:plBackGlow 1.6s ease-in-out infinite}
+  @keyframes plBackGlow{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 8px rgba(0,0,0,.5)}
+    50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 12px rgba(110,200,240,.8),0 3px 8px rgba(0,0,0,.5)}}
+  #plBox .plK.empty{opacity:.45;cursor:default;border-style:dashed;border-color:#47606f;background:rgba(255,255,255,.04)}
+  #plBox .plK.empty .plKn{background:linear-gradient(180deg,#8fa3b3,#5d7080);color:#0d151c;text-shadow:none}
+  #plBox .plK.dead{filter:grayscale(.85) brightness(.62);cursor:default}
+  #plBox .plK.land{animation:plLand .34s ease-out}
+  @keyframes plLand{0%{transform:scale(1.14);filter:brightness(1.5)}100%{transform:scale(1);filter:none}}
+  #plBox #plFlyHost{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:visible}
+  #plBox .plFly{position:absolute;z-index:6;pointer-events:none;border-radius:9px;border:1.5px solid #d09a3c;
+    background:repeating-linear-gradient(135deg,#2b5d7a 0 8px,#173c52 8px 16px);
+    display:grid;place-items:center;box-shadow:0 8px 18px rgba(0,0,0,.6),0 0 16px rgba(255,205,95,.5)}
+  #plBox .plFly.def{border-color:#4a9cc4}
+  #plBox .plFly b{font:900 20px/1 "Noto Sans CJK SC",system-ui,sans-serif;color:#ffe6a8;text-shadow:0 2px 4px #000}
+  /* 手机横屏：名片整体缩小一档，宽度收紧 */
+  body.rot #plBox,body.land.rot #plBox{gap:5px;padding:4px 8px 4px 4px}
+  body.rot #plBox .plDeck,body.land.rot #plBox .plDeck{width:30px;height:42px}
+  body.rot #plBox .plDeck::after,body.land.rot #plBox .plDeck::after{font-size:9px}
+  body.rot #plBox .plK,body.land.rot #plBox .plK{width:46px;height:56px}
+  body.rot #plBox .plKn,body.land.rot #plBox .plKn{font-size:10px;padding:4px 0 3px}
+  body.rot #plBox .plKg,body.land.rot #plBox .plKg{font-size:14px;width:24px;height:24px}
+  body.rot #plBox .plKd,body.land.rot #plBox .plKd{display:none}
+  body.rot #plBox .plKa,body.land.rot #plBox .plKa{padding-bottom:4px}
   `;
   const css = document.createElement('style'); css.id = 'pdRunCardsCss'; css.textContent = CSS; document.head.appendChild(css);
   const box = document.createElement('div');
   box.id = 'plBox';
-  box.innerHTML = '<div class="plT" id="plT">跑垒卡库</div><div class="plH" id="plH"></div><div class="plR"><div class="plG" id="plG"></div><div class="plF" id="plF"></div></div>';
+  box.innerHTML = '<div class="plDeck" id="plDeck" title="抽牌"></div><div class="plT" id="plT">跑垒卡库</div><div class="plH" id="plH"></div><div class="plR"><div class="plG" id="plG"></div><div class="plF" id="plF"></div></div>';
   document.body.appendChild(box);
   const ask = document.createElement('div');
   ask.id = 'plAsk';
@@ -48241,22 +48379,48 @@ function advRewLabel(rw){
     sig = '';
   }
   /* 右下角卡包：每回合抽到的 3 张牌都摆在这儿（有几张就摆几张，不能用的压暗） */
+  /* v398：卡库里的三张牌做成名片（跟技能卡一个模子：顶部彩条 + 名字 + 中间图标 + 一行说明） */
+  const RUN_META = {
+    st:   { n: '偷垒', g: '偷', d: '偷下一个垒' },
+    rt:   { n: '回垒', g: '回', d: '被牵制时回' },
+    idle: { n: '发呆', g: '呆', d: '攒下一抽' },
+    pk:   { n: '牵制', g: '牵', d: '抓在垒上的人' },
+    cut:  { n: '传垒', g: '抓', d: '传杀跑者' }
+  };
+  function runCardHtml(c, i, ok) {
+    const m = RUN_META[c] || { n: LABEL[c] || c, g: BIG[c] || '？', d: '' };
+    return '<div class="plK ' + c + (ok ? '' : ' dead') + '" data-i="' + i + '">' +
+      '<span class="plKn">' + m.n + '</span>' +
+      '<div class="plKa"><span class="plKg">' + m.g + '</span></div>' +
+      '<div class="plKd">' + m.d + '</div></div>';
+  }
   function renderBox(g, batting, team, role) {
     const r = g.rb[team][role];
     box.classList.add('on');
     box.classList.toggle('pk', !batting);
     document.getElementById('plT').textContent = batting ? '跑垒库' : '守备库';
+    const waiting = !!r.needDraw;
+    const deck = document.getElementById('plDeck');
+    if (deck) { deck.classList.toggle('wait', waiting); deck.title = waiting ? '抽牌（免费）' : '重抽（-1 策略）'; }
     let html = '';
     for (let i = 0; i < HAND; i++) {
       const c = r.hand[i];
-      if (!c) { html += '<div class="plK empty"><b>—</b><i>空</i></div>'; continue; }
+      if (!c) {
+        html += '<div class="plK back' + (waiting ? ' wait' : '') + '" data-i="' + i + '">' +
+          '<span class="plKn">未抽</span><div class="plKa"><span class="plKg q">?</span></div>' +
+          '<div class="plKd">' + (waiting ? '点牌库抽牌' : '空') + '</div></div>';
+        continue;
+      }
       let ok = true;
       /* v400：本半局的偷/牵用掉以后，这格直接变空牌位（不出现，也不留灰色可点） */
-      if ((c === 'st' && huSt(g)) || (c === 'pk' && huPk(g))) { html += '<div class="plK empty"><b>—</b><i>空</i></div>'; continue; }
+      if ((c === 'st' && huSt(g)) || (c === 'pk' && huPk(g))) {
+        html += '<div class="plK empty" data-i="' + i + '"><span class="plKn">已用</span><div class="plKa"><span class="plKg q">·</span></div><div class="plKd">本半局用掉</div></div>';
+        continue;
+      }
       if (c === 'st') ok = batting && cands(g).length > 0;
       if (c === 'pk') ok = !batting && !!(g.bases[0] || g.bases[1] || g.bases[2]);
       if (c === 'idle' && r.idleUsed) ok = false;
-      html += '<div class="plK ' + c + (ok ? '' : ' dead') + '" data-i="' + i + '"><b>' + BIG[c] + '</b><i>' + LABEL[c] + '</i></div>';
+      html += runCardHtml(c, i, ok);
     }
     document.getElementById('plH').innerHTML = html;
     document.getElementById('plF').textContent = (role === 'atk' ? '库30·偷8回8呆14' : '库30·牵8抓8呆14') + (r.pity ? ' ·+' + r.pity * 10 + '%' : '');
@@ -48283,10 +48447,11 @@ function advRewLabel(rw){
     /* v377/v386：跑垒库只给跑垒员用，守备库只给垒上有人时用；
        垒上没人 → 进攻、守备两侧都整块收起（投手的守备库也不再挂出来） */
     const _anyOnBase = !!(g.bases[0] || g.bases[1] || g.bases[2]);
+    /* v398：还没抽牌的时候，垒上有没有人都要把卡库挂出来（要玩家自己点抽牌） */
     if (batting) {
-      if (!cands(g).length) { hideBox(); return; }
+      if (!cands(g).length && !r.needDraw) { hideBox(); return; }
     } else {
-      if (!_anyOnBase) { hideBox(); return; }
+      if (!_anyOnBase && !r.needDraw) { hideBox(); return; }
       const _onBase = _anyOnBase && !huPk(g);
       const _has = r.hand.some(c => c === 'pk' ? _onBase : (c === 'idle' ? !r.idleUsed : !!c));
       if (!_has) { hideBox(); return; }
@@ -48294,8 +48459,8 @@ function advRewLabel(rw){
     /* 出过一次牌就收起来，3 秒后如果还能用再挂出来 */
     if ((g._plHideUntil || 0) > nowMs2()) { hideBox(); return; }
     const groups = buildChips(g, batting, team, role);
-    if (!r.hand.length) { hideBox(); return; }
-    const s2 = [batting ? 1 : 0, r.hand.join(','), r.pity, (huSt(g) ? 1 : 0) + '' + (huPk(g) ? 1 : 0), (g.bases || []).map(b => b ? 1 : 0).join(''),
+    if (!r.hand.length && !r.needDraw) { hideBox(); return; }
+    const s2 = [batting ? 1 : 0, r.hand.join(','), r.pity, r.needDraw ? 1 : 0, drawCost(r), (huSt(g) ? 1 : 0) + '' + (huPk(g) ? 1 : 0), (g.bases || []).map(b => b ? 1 : 0).join(''),
       (stageEl && stageEl.clientWidth) || 0, (stageEl && stageEl.clientHeight) || 0].join('#');
     if (s2 !== sig) {
       sig = s2;
@@ -48322,6 +48487,19 @@ function advRewLabel(rw){
   }
   setInterval(() => { try { refresh(); } catch (e) {} }, 260);
   box.addEventListener('click', ev => {
+    const dk = ev.target.closest ? ev.target.closest('.plDeck') : null;
+    if (dk) {
+      const g1 = ensure(); if (!g1) return;
+      const bt = !!g1.human[g1.off];
+      drawHandNow(bt ? g1.off : g1.def, bt ? 'atk' : 'def');
+      return;
+    }
+    if (ev.target.closest && ev.target.closest('.plK.back')) {
+      const g2 = ensure(); if (!g2) return;
+      const bt2 = !!g2.human[g2.off];
+      drawHandNow(bt2 ? g2.off : g2.def, bt2 ? 'atk' : 'def');
+      return;
+    }
     const k = ev.target.closest ? ev.target.closest('.plK') : null;
     if (!k || k.classList.contains('empty') || k.classList.contains('dead')) return;
     const i = +k.getAttribute('data-i');
@@ -48415,7 +48593,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b397</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:317;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b398</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
