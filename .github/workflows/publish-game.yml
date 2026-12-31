@@ -15,10 +15,10 @@ jobs:
       - name: fetch latest build
         run: |
           set -e
-          curl -fL --retry 3 --max-time 300 -o build.html "https://aka.doubaocdn.com/s/EmrpCu6eBq"
+          curl -fL --retry 3 --max-time 300 -o build.html "https://aka.doubaocdn.com/s/hUpURc0Ns7"
           ls -l build.html
           test "$(stat -c%s build.html)" -gt 4000000
-          cp build.html play398.html
+          cp build.html play399.html
           cp build.html play.html
           cp build.html index.html
           cp build.html b382.html
@@ -31,5 +31,5 @@ jobs:
           git config user.name "deploy-bot"
           git config user.email "deploy-bot@users.noreply.github.com"
           git add -A
-          git commit -m "sync b398 to every entry file" || echo "nothing to commit"
+          git commit -m "sync b399 to every entry file" || echo "nothing to commit"
           git push
