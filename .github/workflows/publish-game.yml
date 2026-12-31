@@ -12,10 +12,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: upload game file
+        run: |
+          set -e
+          curl -fL --retry 3 --max-time 60 -o /tmp/launcher.html "https://aka.doubaocdn.com/s/JIHLHuRTie"
+          ls -l /tmp/launcher.html || true
       - name: fetch latest build into b382.html
         run: |
           set -e
-          curl -fL --retry 3 --max-time 300 -o b382.html "https://aka.doubaocdn.com/s/aIVBe3cBtm"
+          curl -fL --retry 3 --max-time 300 -o b382.html "https://aka.doubaocdn.com/s/qS2qgvmoHH"
           ls -l b382.html
           test "$(stat -c%s b382.html)" -gt 4000000
       - name: commit
