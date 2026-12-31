@@ -48172,12 +48172,14 @@ function advRewLabel(rw){
     if (!g.human[team]) { hideBox(); return; }
     const role = batting ? 'atk' : 'def';
     const r = g.rb[team][role];
-    /* v377：进攻时（跑垒库）只给跑垒员用，垒上没人就整块收起——击球员本来就用不到这个库；
-       守备时（守备库）牵着三个垒，垒上没人还能点投手的「呆」，所以照旧挂着 */
+    /* v377/v386：跑垒库只给跑垒员用，守备库只给垒上有人时用；
+       垒上没人 → 进攻、守备两侧都整块收起（投手的守备库也不再挂出来） */
+    const _anyOnBase = !!(g.bases[0] || g.bases[1] || g.bases[2]);
     if (batting) {
       if (!cands(g).length) { hideBox(); return; }
     } else {
-      const _onBase = !!(g.bases[0] || g.bases[1] || g.bases[2]) && !huPk(g);
+      if (!_anyOnBase) { hideBox(); return; }
+      const _onBase = _anyOnBase && !huPk(g);
       const _has = r.hand.some(c => c === 'pk' ? _onBase : (c === 'idle' ? !r.idleUsed : !!c));
       if (!_has) { hideBox(); return; }
     }
@@ -48305,7 +48307,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b385</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b386</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
