@@ -19780,7 +19780,7 @@ function newGame(mode, level) {
       ['red', 'blue'].forEach(k => {
         (TEAM[k] || []).forEach(p => { try { prefetchRunArt(p.id); } catch (e) {} });
       });
-    }, 300);
+    }, 0);
   } catch (e) {}
   // 次元大乱斗：可把蓝队换成 5 支动漫劲旅之一
   if (mode === 'ai' && AI_OPP) {
@@ -19788,10 +19788,10 @@ function newGame(mode, level) {
     if (at) {
       TEAM.blue = animeRoster(at); TN.blue = at.n;
       /* v73：开赛前把这一队 9 个人的打击姿立绘预取，避免第一次上场闪一下旧模型 */
-      try { setTimeout(() => { try { TEAM.blue.forEach(p => { try { batArtFor(p.id); } catch (e) {} }); } catch (e) {} }, 600); } catch (e) {}
+      try { setTimeout(() => { try { TEAM.blue.forEach(p => { try { batArtFor(p.id); } catch (e) {} }); } catch (e) {} }, 0); } catch (e) {}
       /* v127：跑垒四姿（跑/待跑/滑垒/扑垒）也一起预取——以前是等跑者「真要滑垒」的那一帧才去下载，
          图没到手的那几十上百毫秒只能画旧小人，滑垒又只有 0.2 秒，看着就永远像旧模型 */
-      try { setTimeout(() => { try { TEAM.blue.forEach(p => { try { prefetchRunArt(p.id); } catch (e) {} }); } catch (e) {} }, 700); } catch (e) {}
+      try { setTimeout(() => { try { TEAM.blue.forEach(p => { try { prefetchRunArt(p.id); } catch (e) {} }); } catch (e) {} }, 0); } catch (e) {}
     }
   }
   // 全国锦标赛：双方都是省队（9 人，位置固定，无替补）
@@ -27398,6 +27398,14 @@ function drawGuyAnime(x, y, team, opt = {}) {
     const _rp = opt.dive ? 'dive' : (opt.slide ? 'slide' : (opt.onBase ? 'ready' : 'run'));
     /* v248：打者（本人击球立绘那位）跑垒/扑垒时整体缩 10%，别比野手大一圈 */
     if (drawRunArtSmart(x, y, team, opt, opt && opt.pid, _rp)) return;
+    /* v390：他的跑垒立绘还没下完 —— 绝不退回「通用小人按队伍染色」（人机那边就会蓝一下、
+       他自己的图一到又变回来，看着像换了个球员）。改成先贴他本人的站姿立绘，
+       等跑垒图解码好再换成跑垒姿，只是姿势变化，不会换人换衣服。 */
+    const _faPid = opt && opt.pid;
+    if (_faPid) {
+      const _fa = animeArtFor(_faPid) || batArtFor(_faPid);
+      if (_fa) { return drawGuyV2(x, y, team, opt || {}, _fa, _fa, 'fielder'); }
+    }
   }
   /* v24：动漫队守备球员用专属人物模型（原色贴图，不染色） */
   /* v267：站在捕手位的那个人（pidx===1）优先贴他自己的蹲捕立绘——背对镜头、面朝投手；
@@ -48318,7 +48326,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b389</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:99999;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b390</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
