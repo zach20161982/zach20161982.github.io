@@ -37035,6 +37035,9 @@ function __tutPass(e) {
     const t = TUT_TASKS[TUT.idx]; if (!t) return false;
     /* 比赛里的行动区／出卡条／传垒面板必须能自由点，不然球打不下去 */
     if (tg.closest('#actionMain') || tg.closest('#pickBar') || tg.closest('#raceOv') || tg.closest('#duelStage')) return true;
+    /* b403：右下角跑垒库/牵制库（抽牌筒、三张牌、对决弹层）永远可点 —— 旧引导没把它列进 allow，
+       引导一开着它就把整块面板的点击吞掉，玩家看起来「点不动」 */
+    if (tg.closest('#plBox') || tg.closest('#plAsk') || tg.closest('#plDuel')) return true;
     if (t.allow && t.allow.length) {
       for (let i = 0; i < t.allow.length; i++) {
         try { if (tg.closest(t.allow[i])) return true; } catch (err) {}
@@ -48782,7 +48785,7 @@ function advRewLabel(rw){
 })();
 </script>
 <div id="cwm">设计 李浩 · 关震震 · <b>© 2026 沈阳炽焰棒垒球俱乐部</b></div>
-<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:317;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b402</div>
+<div id="vBuildTag" style="position:fixed;right:6px;bottom:6px;z-index:317;font:9px/1 system-ui,sans-serif;color:rgba(255,255,255,.65);background:rgba(0,0,0,.42);padding:2px 5px;border-radius:6px;pointer-events:none">b403</div>
 
 <style id="comicHsSkin" media="not all"><!-- v333：行动卡 8 张回退到原生卡面，此皮肤整段停用（改 media 即可恢复） -->
 /* ===== v13.89：8 张行动卡美漫卡面（外框照旧、动图保留） =====
